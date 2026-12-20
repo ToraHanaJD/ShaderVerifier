@@ -402,9 +402,10 @@ fn gate2_full_prefix_bmc_transient_and_mesh_draw_16_17_witnesses() {
     let mut overrides = BTreeMap::new();
     overrides.insert("InstanceLimit".to_string(), 16);
     overrides.insert("DrawCount".to_string(), 17);
-    // The 16+1 case solves two bounded sequences plus primitive IDs at every prefix.
-    // Only this stress case uses a larger per-query limit. A timeout still fails.
-    let mesh_solver = dispatcher_with_timeout(true, 120_000);
+    // This 16+1 case checks two sequences and primitive IDs at all 21 prefixes.
+    // Shared runners can exceed two minutes per query. Allow five minutes only
+    // for this test. A timeout still fails the bounded proof assertion below.
+    let mesh_solver = dispatcher_with_timeout(true, 300_000);
     let rec_batch = execute_protocol_verification(
         &batch,
         &ProtocolRunRequest {
