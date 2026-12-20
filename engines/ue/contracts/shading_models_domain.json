@@ -1,0 +1,538 @@
+{
+  "schema_version": "2.0",
+  "contract_suite": "ue_shading_models_domain",
+  "description": "UE 5.x direct lighting and transmission with canonical shading model names and RawBuffer ABI v2.",
+  "abi_ref": "../abi/canonical_bxdf_v2.hlsli",
+  "abi_version_hex": "0x53564232",
+  "min_roughness": 0.02,
+  "min_roughness_source_ref": "UE ShadingModels.ush and CapsuleLightIntegrate.ush. This range is an input assumption.",
+  "routing_key_policy": "enum_name_only_forbid_raw_integer",
+  "dispatcher_vs_leaf_policy": {
+    "ue_dispatcher": "ShadingModels.ush:973-1000 IntegrateBxDF (switch on symbolic SHADINGMODELID_*; no internal Roughness floor clamp)"
+  },
+  "shading_model_enum_table": {
+    "ClearCoat": {
+      "ue_enum": "SHADINGMODELID_CLEAR_COAT",
+      "ue_raw_int": 4,
+      "raw_int_equal": true,
+      "ue_leaf": "ClearCoatBxDF"
+    },
+    "TwoSidedFoliage": {
+      "ue_enum": "SHADINGMODELID_TWOSIDED_FOLIAGE",
+      "ue_raw_int": 6,
+      "raw_int_equal": false,
+      "ue_leaf": "TwoSidedBxDF"
+    },
+    "Cloth": {
+      "ue_enum": "SHADINGMODELID_CLOTH",
+      "ue_raw_int": 8,
+      "raw_int_equal": false,
+      "ue_leaf": "ClothBxDF"
+    },
+    "Subsurface": {
+      "ue_enum": "SHADINGMODELID_SUBSURFACE",
+      "ue_raw_int": 2,
+      "raw_int_equal": false,
+      "ue_leaf": "SubsurfaceBxDF"
+    },
+    "SubsurfaceProfile": {
+      "ue_enum": "SHADINGMODELID_SUBSURFACE_PROFILE",
+      "ue_raw_int": 5,
+      "raw_int_equal": false,
+      "ue_leaf": "SubsurfaceProfileBxDF"
+    },
+    "PreintegratedSkin": {
+      "ue_enum": "SHADINGMODELID_PREINTEGRATED_SKIN",
+      "ue_raw_int": 3,
+      "raw_int_equal": false,
+      "ue_leaf": "PreintegratedSkinBxDF"
+    },
+    "Eye": {
+      "ue_enum": "SHADINGMODELID_EYE",
+      "ue_raw_int": 9,
+      "raw_int_equal": false,
+      "ue_leaf": "EyeBxDF"
+    },
+    "Anisotropic": {
+      "ue_enum": "SHADINGMODELID_DEFAULT_LIT+HAS_ANISOTROPY_MASK",
+      "ue_raw_int": 1,
+      "raw_int_equal": false,
+      "ue_leaf": "DefaultLitBxDF(bHasAnisotropy=true)"
+    },
+    "Hair": {
+      "ue_enum": "SHADINGMODELID_HAIR",
+      "ue_raw_int": 7,
+      "raw_int_equal": false,
+      "ue_leaf": "HairBxDF"
+    }
+  },
+  "color_space": {
+    "working_space": "linear_srgb_rec709",
+    "base_color_range": [
+      0,
+      1
+    ],
+    "hdr_light_radiance_range": "nonnegative_finite_binary32",
+    "denorm_and_special_values": "subnormals admitted; NaN and infinities rejected, NOT assumed impossible in renderer"
+  },
+  "raw_buffer_abi_layout": {
+    "srv_binding": {
+      "class": "SRV",
+      "shape": "RawBuffer",
+      "space": 0,
+      "slot": 0,
+      "stride_bytes": 160
+    },
+    "uav_binding": {
+      "class": "UAV",
+      "shape": "RawBuffer",
+      "space": 0,
+      "slot": 0,
+      "stride_bytes": 80
+    },
+    "optional_lut_srv_binding": {
+      "class": "SRV",
+      "shape": "Texture2D",
+      "space": 0,
+      "slot": 1,
+      "format": "R32G32B32A32_FLOAT"
+    },
+    "optional_lut_sampler_binding": {
+      "class": "Sampler",
+      "space": 0,
+      "slot": 0,
+      "filter": "linear",
+      "address": "clamp"
+    },
+    "input_fields": [
+      {
+        "name": "N",
+        "type": "float3",
+        "byte_offset": 0
+      },
+      {
+        "name": "Roughness",
+        "type": "float",
+        "byte_offset": 12
+      },
+      {
+        "name": "V",
+        "type": "float3",
+        "byte_offset": 16
+      },
+      {
+        "name": "Metallic",
+        "type": "float",
+        "byte_offset": 28
+      },
+      {
+        "name": "L",
+        "type": "float3",
+        "byte_offset": 32
+      },
+      {
+        "name": "Specular",
+        "type": "float",
+        "byte_offset": 44
+      },
+      {
+        "name": "BaseColor",
+        "type": "float3",
+        "byte_offset": 48
+      },
+      {
+        "name": "Falloff",
+        "type": "float",
+        "byte_offset": 60
+      },
+      {
+        "name": "FalloffColor",
+        "type": "float3",
+        "byte_offset": 64
+      },
+      {
+        "name": "SurfaceShadow",
+        "type": "float",
+        "byte_offset": 76
+      },
+      {
+        "name": "CustomData4",
+        "type": "float4",
+        "byte_offset": 80
+      },
+      {
+        "name": "WorldTangent",
+        "type": "float3",
+        "byte_offset": 96
+      },
+      {
+        "name": "Anisotropy",
+        "type": "float",
+        "byte_offset": 108
+      },
+      {
+        "name": "SecondaryNormal",
+        "type": "float3",
+        "byte_offset": 112
+      },
+      {
+        "name": "TransmissionShadow",
+        "type": "float",
+        "byte_offset": 124
+      },
+      {
+        "name": "SubsurfaceColor",
+        "type": "float3",
+        "byte_offset": 128
+      },
+      {
+        "name": "TransmissionThickness",
+        "type": "float",
+        "byte_offset": 140
+      },
+      {
+        "name": "GBufferAO",
+        "type": "float",
+        "byte_offset": 144
+      },
+      {
+        "name": "Backlit",
+        "type": "float",
+        "byte_offset": 148
+      },
+      {
+        "name": "Checker",
+        "type": "uint",
+        "byte_offset": 152
+      },
+      {
+        "name": "Flags",
+        "type": "uint",
+        "byte_offset": 156
+      }
+    ],
+    "output_fields": [
+      {
+        "name": "DirectDiffuse",
+        "type": "float3",
+        "byte_offset": 0
+      },
+      {
+        "name": "NoL_Clamped",
+        "type": "float",
+        "byte_offset": 12
+      },
+      {
+        "name": "DirectSpecular",
+        "type": "float3",
+        "byte_offset": 16
+      },
+      {
+        "name": "NoV_Clamped",
+        "type": "float",
+        "byte_offset": 28
+      },
+      {
+        "name": "Transmission",
+        "type": "float3",
+        "byte_offset": 32
+      },
+      {
+        "name": "EnergyPreservation",
+        "type": "float",
+        "byte_offset": 44
+      },
+      {
+        "name": "TotalDirect",
+        "type": "float3",
+        "byte_offset": 48
+      },
+      {
+        "name": "EffectiveRoughness",
+        "type": "float",
+        "byte_offset": 60
+      },
+      {
+        "name": "AuxDiag",
+        "type": "float3",
+        "byte_offset": 64
+      },
+      {
+        "name": "AbiVersion",
+        "type": "uint",
+        "byte_offset": 76
+      }
+    ]
+  },
+  "input_domains": [
+    {
+      "id": "domain_v2_unit_normal_N",
+      "kind": "unit_normal",
+      "symbols": [
+        "N.x",
+        "N.y",
+        "N.z"
+      ],
+      "epsilon": 0.0001,
+      "host_verified": false
+    },
+    {
+      "id": "domain_v2_unit_view_V",
+      "kind": "unit_normal",
+      "symbols": [
+        "V.x",
+        "V.y",
+        "V.z"
+      ],
+      "epsilon": 0.0001,
+      "host_verified": false
+    },
+    {
+      "id": "domain_v2_unit_light_L",
+      "kind": "unit_normal",
+      "symbols": [
+        "L.x",
+        "L.y",
+        "L.z"
+      ],
+      "epsilon": 0.0001,
+      "host_verified": false
+    },
+    {
+      "id": "domain_v2_unit_tangent_T",
+      "kind": "unit_normal",
+      "symbols": [
+        "WorldTangent.x",
+        "WorldTangent.y",
+        "WorldTangent.z"
+      ],
+      "epsilon": 0.0001,
+      "host_verified": false
+    },
+    {
+      "id": "domain_v2_unit_secondary_normal",
+      "kind": "unit_normal",
+      "symbols": [
+        "SecondaryNormal.x",
+        "SecondaryNormal.y",
+        "SecondaryNormal.z"
+      ],
+      "epsilon": 0.0001,
+      "host_verified": false
+    },
+    {
+      "id": "domain_v2_unit_intervals",
+      "kind": "unit_interval",
+      "symbols": [
+        "Roughness",
+        "Metallic",
+        "Specular",
+        "BaseColor.x",
+        "BaseColor.y",
+        "BaseColor.z",
+        "SurfaceShadow",
+        "TransmissionShadow",
+        "CustomData4.x",
+        "CustomData4.y",
+        "CustomData4.z",
+        "CustomData4.w",
+        "SubsurfaceColor.x",
+        "SubsurfaceColor.y",
+        "SubsurfaceColor.z",
+        "TransmissionThickness",
+        "GBufferAO",
+        "Backlit"
+      ],
+      "host_verified": false
+    },
+    {
+      "id": "domain_v2_finite_hdr_and_aniso",
+      "kind": "finite",
+      "symbols": [
+        "Falloff",
+        "FalloffColor.x",
+        "FalloffColor.y",
+        "FalloffColor.z",
+        "Anisotropy"
+      ],
+      "host_verified": false
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "v2_defined_half_vector",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*"
+      ],
+      "expression": "(V.x*L.x + V.y*L.y + V.z*L.z) > -0.999",
+      "description": "Avoids singular rsqrt(2 + 2*VoL) at antipodal V == -L."
+    },
+    {
+      "contract_id": "v2_anisotropy_signed_unit",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*"
+      ],
+      "expression": "Anisotropy >= -1.0 && Anisotropy <= 1.0"
+    },
+    {
+      "contract_id": "v2_hdr_light_nonneg_finite",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*"
+      ],
+      "expression": "isfinite(Falloff) && Falloff >= 0.0 && isfinite(FalloffColor.x) && FalloffColor.x >= 0.0 && isfinite(FalloffColor.y) && FalloffColor.y >= 0.0 && isfinite(FalloffColor.z) && FalloffColor.z >= 0.0"
+    },
+    {
+      "contract_id": "v2_discrete_checker_flags",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*"
+      ],
+      "expression": "Checker <= 1 && Flags <= 255"
+    },
+    {
+      "contract_id": "v2_post_decode_roughness_floor",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*clear_coat_standard*",
+        "*clear_coat_bottom_normal*",
+        "*twosided_foliage*",
+        "*cloth*",
+        "*subsurface*",
+        "*preintegrated_skin*",
+        "*eye*",
+        "*anisotropic*",
+        "*hair*"
+      ],
+      "expression": "Roughness >= 0.02 && Roughness <= 1.0"
+    },
+    {
+      "contract_id": "v2_surface_front_view",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*clear_coat*",
+        "*twosided_foliage*",
+        "*cloth*",
+        "*subsurface*",
+        "*preintegrated_skin*",
+        "*eye*",
+        "*anisotropic*"
+      ],
+      "expression": "(N.x*V.x + N.y*V.y + N.z*V.z) >= 0.0"
+    },
+    {
+      "contract_id": "v2_front_lit_reflection_only",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*clear_coat*",
+        "*cloth*",
+        "*eye*",
+        "*anisotropic*"
+      ],
+      "expression": "(N.x*L.x + N.y*L.y + N.z*L.z) >= 0.0",
+      "description": "Front-lit hemisphere for reflection-only models; transmission models (TwoSidedFoliage, Subsurface, SubsurfaceProfile, PreintegratedSkin, Hair) explicitly admit N.L < 0."
+    },
+    {
+      "contract_id": "v2_clear_coat_bottom_normal_hemisphere",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*clear_coat_bottom_normal*"
+      ],
+      "expression": "N.z >= 0.1 && SecondaryNormal.z >= 0.1 && (SecondaryNormal.x*V.x + SecondaryNormal.y*V.y + SecondaryNormal.z*V.z) >= 0.0 && (SecondaryNormal.x*L.x + SecondaryNormal.y*L.y + SecondaryNormal.z*L.z) >= 0.0"
+    },
+    {
+      "contract_id": "v2_anisotropic_tangent_orthogonal",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*anisotropic*"
+      ],
+      "expression": "-0.001 <= (N.x*WorldTangent.x + N.y*WorldTangent.y + N.z*WorldTangent.z) && (N.x*WorldTangent.x + N.y*WorldTangent.y + N.z*WorldTangent.z) <= 0.001"
+    },
+    {
+      "contract_id": "v2_hair_nondegenerate_tangent_frame",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*hair*"
+      ],
+      "expression": "-0.98 <= (N.x*V.x + N.y*V.y + N.z*V.z) && (N.x*V.x + N.y*V.y + N.z*V.z) <= 0.98 && -0.98 <= (N.x*L.x + N.y*L.y + N.z*L.z) && (N.x*L.x + N.y*L.y + N.z*L.z) <= 0.98"
+    }
+  ],
+  "vacuity_guard": {
+    "require_joint_sat": true,
+    "require_finite_inputs": true,
+    "reject_unsat_premises": true,
+    "canonical_witness": {
+      "N": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "Roughness": 0.5,
+      "V": [
+        0.0,
+        0.28,
+        0.96
+      ],
+      "Metallic": 0.0,
+      "L": [
+        0.0,
+        -0.28,
+        0.96
+      ],
+      "Specular": 0.5,
+      "BaseColor": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "Falloff": 1.0,
+      "FalloffColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "SurfaceShadow": 1.0,
+      "CustomData4": [
+        0.5,
+        0.25,
+        0.5,
+        0.5
+      ],
+      "WorldTangent": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "Anisotropy": 0.0,
+      "SecondaryNormal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "TransmissionShadow": 1.0,
+      "SubsurfaceColor": [
+        0.5,
+        0.25,
+        0.125
+      ],
+      "TransmissionThickness": 0.5,
+      "GBufferAO": 1.0,
+      "Backlit": 0.5,
+      "Checker": 0,
+      "Flags": 0
+    },
+    "unverified_host_policy": "All runtime binding contracts carry host_verified=false; UNSAT proofs grade at most CONDITIONAL_PROVEN and require a pinned physical SAT witness check."
+  }
+}

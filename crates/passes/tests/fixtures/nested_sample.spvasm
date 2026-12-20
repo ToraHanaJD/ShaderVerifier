@@ -1,0 +1,45 @@
+OpCapability Shader
+OpMemoryModel Logical GLSL450
+OpEntryPoint Fragment %main "main" %uv %color
+OpExecutionMode %main OriginUpperLeft
+OpDecorate %uv Location 0
+OpDecorate %color Location 0
+OpDecorate %texture DescriptorSet 0
+OpDecorate %texture Binding 0
+%void = OpTypeVoid
+%bool = OpTypeBool
+%float = OpTypeFloat 32
+%vec2 = OpTypeVector %float 2
+%vec4 = OpTypeVector %float 4
+%image = OpTypeImage %float 2D 0 0 0 1 Unknown
+%sampled = OpTypeSampledImage %image
+%ptrtex = OpTypePointer UniformConstant %sampled
+%ptrin = OpTypePointer Input %vec2
+%ptrout = OpTypePointer Output %vec4
+%ft = OpTypeFunction %void
+%zero = OpConstant %float 0
+%uv = OpVariable %ptrin Input
+%color = OpVariable %ptrout Output
+%texture = OpVariable %ptrtex UniformConstant
+%main = OpFunction %void None %ft
+%entry = OpLabel
+%p = OpLoad %vec2 %uv
+%x = OpCompositeExtract %float %p 0
+%y = OpCompositeExtract %float %p 1
+%outside = OpFOrdLessThan %bool %x %zero
+OpSelectionMerge %sample None
+OpBranchConditional %outside %nested %sample
+%nested = OpLabel
+%negative = OpFOrdLessThan %bool %y %zero
+OpSelectionMerge %innerend None
+OpBranchConditional %negative %drop %innerend
+%drop = OpLabel
+OpKill
+%innerend = OpLabel
+OpBranch %sample
+%sample = OpLabel
+%t = OpLoad %sampled %texture
+%v = OpImageSampleImplicitLod %vec4 %t %p
+OpStore %color %v
+OpReturn
+OpFunctionEnd

@@ -1,0 +1,26 @@
+{
+  "schema_version": "domain_contract.v1",
+  "contract_set_id": "custom_RenderWidth",
+  "symbols": [
+    {
+      "name": "RenderWidth",
+      "ty": "fp32",
+      "host_verified": false
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "range_RenderWidth",
+      "expression": "isfinite(RenderWidth) && RenderWidth >= 1 && RenderWidth <= 65536",
+      "host_verified": false
+    }
+  ],
+  "vacuity_guard": {
+    "required": true,
+    "canonical_witness": {
+      "RenderWidth": 1920
+    },
+    "require_finite_inputs": true,
+    "reject_unsat_premises": true
+  }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "sv_wgsl_frontend"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+
+[dependencies]
+naga.workspace = true
+rspirv.workspace = true
+sv_spirv_frontend.workspace = true
+sv_ir.workspace = true
+thiserror.workspace = true

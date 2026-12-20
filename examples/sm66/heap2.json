@@ -1,0 +1,33 @@
+{
+  "schema_version": "domain_contract.v1",
+  "contract_set_id": "sm66_snapshot",
+  "resource_heap": {
+    "generation": 7,
+    "valid_length": 2,
+    "direct_indexing_enabled": true,
+    "slots": [
+      {
+        "slot": 0,
+        "initialized": true,
+        "view_kind": "SRV",
+        "format": "structured",
+        "element_stride": 4,
+        "base_offset_bytes": 0,
+        "byte_length": 16,
+        "writable": false,
+        "allocation_id": "A"
+      },
+      {
+        "slot": 1,
+        "initialized": true,
+        "view_kind": "SRV",
+        "format": "structured",
+        "element_stride": 4,
+        "base_offset_bytes": 0,
+        "byte_length": 16,
+        "writable": false,
+        "allocation_id": "B"
+      }
+    ]
+  }
+}

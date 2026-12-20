@@ -1,0 +1,652 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "UERenderResourceFence_DanglingReference",
+  "description": "The fence passes but release on the render thread was skipped.",
+  "constants": {
+    "NumResources": {"value": 3, "min_value": 1, "unbounded_symbolic": true},
+    "MaxFences": {"value": 3, "min_value": 1, "unbounded_symbolic": true}
+  },
+  "domains": {
+    "Resources": {"size": {"kind": "param", "name": "NumResources"}, "symmetric_elements": true, "unbounded_symbolic": false}
+  },
+  "enums": {"Lifetime": ["free", "initializing", "live", "releaseQueued", "fenced", "released"]},
+  "variables": [
+    {"name": "issued", "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxFences"}}},
+    {"name": "reached", "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxFences"}}},
+    {"name": "observed", "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxFences"}}},
+    {
+      "name": "life",
+      "ty": {"kind": "map", "domain": "Resources", "codomain": {"kind": "enum", "enum_name": "Lifetime"}}
+    },
+    {"name": "rtReference", "ty": {"kind": "map", "domain": "Resources", "codomain": {"kind": "bool"}}},
+    {
+      "name": "fenceId",
+      "ty": {
+        "kind": "map",
+        "domain": "Resources",
+        "codomain": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxFences"}}
+      }
+    }
+  ],
+  "init": [
+    {"kind": "int", "var": "issued", "value": 0},
+    {"kind": "int", "var": "reached", "value": 0},
+    {"kind": "int", "var": "observed", "value": 0},
+    {"kind": "map_const_enum", "var": "life", "variant": "free"},
+    {"kind": "map_const_bool", "var": "rtReference", "value": false},
+    {"kind": "map_const_int", "var": "fenceId", "value": 0}
+  ],
+  "actions": [
+    {
+      "id": "BeginInitResource",
+      "params": [{"kind": "domain", "name": "r", "domain": "Resources"}],
+      "role": {"kind": "local", "param": "r"},
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "free"}
+          },
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "issued"},
+            "rhs": {"op": "const_ref", "name": "MaxFences"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "life",
+          "index": {"op": "var_ref", "name": "r"},
+          "value": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "initializing"}
+        },
+        {
+          "kind": "map_point",
+          "var": "fenceId",
+          "index": {"op": "var_ref", "name": "r"},
+          "value": {"op": "int_lit", "value": 0}
+        }
+      ]
+    },
+    {
+      "id": "InitResource",
+      "params": [{"kind": "domain", "name": "r", "domain": "Resources"}],
+      "role": {"kind": "local", "param": "r"},
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+        "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "initializing"}
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "life",
+          "index": {"op": "var_ref", "name": "r"},
+          "value": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "live"}
+        },
+        {
+          "kind": "map_point",
+          "var": "rtReference",
+          "index": {"op": "var_ref", "name": "r"},
+          "value": {"op": "bool_lit", "value": true}
+        }
+      ]
+    },
+    {
+      "id": "BeginReleaseResource",
+      "params": [{"kind": "domain", "name": "r", "domain": "Resources"}],
+      "role": {"kind": "local", "param": "r"},
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+        "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "live"}
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "life",
+          "index": {"op": "var_ref", "name": "r"},
+          "value": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "releaseQueued"}
+        }
+      ]
+    },
+    {
+      "id": "BeginFence",
+      "role": {"kind": "global_pool"},
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "issued"},
+            "rhs": {"op": "const_ref", "name": "MaxFences"}
+          },
+          {
+            "op": "exists",
+            "var": "r",
+            "domain": {"kind": "named", "domain": "Resources"},
+            "body": {
+              "op": "eq",
+              "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+              "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "releaseQueued"}
+            }
+          },
+          {
+            "op": "or",
+            "items": [
+              {
+                "op": "lt",
+                "lhs": {"op": "add", "lhs": {"op": "var_ref", "name": "issued"}, "rhs": {"op": "int_lit", "value": 1}},
+                "rhs": {"op": "const_ref", "name": "MaxFences"}
+              },
+              {
+                "op": "forall",
+                "var": "r",
+                "domain": {"kind": "named", "domain": "Resources"},
+                "body": {
+                  "op": "not",
+                  "expr": {
+                    "op": "or",
+                    "items": [
+                      {
+                        "op": "eq",
+                        "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                        "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "initializing"}
+                      },
+                      {
+                        "op": "eq",
+                        "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                        "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "live"}
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "issued",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "issued"}, "rhs": {"op": "int_lit", "value": 1}}
+        },
+        {
+          "kind": "map_total",
+          "var": "life",
+          "elem_var": "r",
+          "domain": "Resources",
+          "value": {
+            "op": "ite",
+            "cond": {
+              "op": "eq",
+              "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+              "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "releaseQueued"}
+            },
+            "then_expr": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "fenced"},
+            "else_expr": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}}
+          }
+        },
+        {
+          "kind": "map_total",
+          "var": "fenceId",
+          "elem_var": "r",
+          "domain": "Resources",
+          "value": {
+            "op": "ite",
+            "cond": {
+              "op": "eq",
+              "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+              "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "releaseQueued"}
+            },
+            "then_expr": {"op": "add", "lhs": {"op": "var_ref", "name": "issued"}, "rhs": {"op": "int_lit", "value": 1}},
+            "else_expr": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}}
+          }
+        }
+      ]
+    },
+    {
+      "id": "PassRenderFence",
+      "role": {"kind": "global_pool"},
+      "guard": {"op": "lt", "lhs": {"op": "var_ref", "name": "reached"}, "rhs": {"op": "var_ref", "name": "issued"}},
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "reached",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "reached"}, "rhs": {"op": "int_lit", "value": 1}}
+        },
+        {
+          "kind": "map_total",
+          "var": "life",
+          "elem_var": "r",
+          "domain": "Resources",
+          "value": {
+            "op": "ite",
+            "cond": {
+              "op": "and",
+              "items": [
+                {
+                  "op": "eq",
+                  "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                  "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "fenced"}
+                },
+                {
+                  "op": "le",
+                  "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+                  "rhs": {"op": "add", "lhs": {"op": "var_ref", "name": "reached"}, "rhs": {"op": "int_lit", "value": 1}}
+                }
+              ]
+            },
+            "then_expr": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "released"},
+            "else_expr": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}}
+          }
+        }
+      ]
+    },
+    {
+      "id": "PollCompletion",
+      "role": {"kind": "pure_ghost"},
+      "guard": {"op": "lt", "lhs": {"op": "var_ref", "name": "observed"}, "rhs": {"op": "var_ref", "name": "reached"}},
+      "updates": [{"kind": "scalar", "var": "observed", "value": {"op": "var_ref", "name": "reached"}}]
+    },
+    {
+      "id": "FinishDestroy",
+      "params": [{"kind": "domain", "name": "r", "domain": "Resources"}],
+      "role": {"kind": "local", "param": "r"},
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "released"}
+          },
+          {
+            "op": "le",
+            "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {"op": "var_ref", "name": "observed"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "life",
+          "index": {"op": "var_ref", "name": "r"},
+          "value": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "free"}
+        }
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "FreeOnlyAfterRenderFence",
+      "expr": {
+        "op": "forall",
+        "var": "r",
+        "domain": {"kind": "named", "domain": "Resources"},
+        "body": {
+          "op": "implies",
+          "lhs": {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "free"}
+          },
+          "rhs": {
+            "op": "and",
+            "items": [
+              {
+                "op": "not",
+                "expr": {"op": "map_index", "map": "rtReference", "index": {"op": "var_ref", "name": "r"}}
+              },
+              {
+                "op": "le",
+                "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+                "rhs": {"op": "var_ref", "name": "observed"}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "RenderReferenceLifetime",
+      "expr": {
+        "op": "forall",
+        "var": "r",
+        "domain": {"kind": "named", "domain": "Resources"},
+        "body": {
+          "op": "implies",
+          "lhs": {
+            "op": "not",
+            "expr": {
+              "op": "eq",
+              "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+              "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "free"}
+            }
+          },
+          "rhs": {
+            "op": "iff",
+            "lhs": {"op": "map_index", "map": "rtReference", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {
+              "op": "or",
+              "items": [
+                {
+                  "op": "eq",
+                  "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                  "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "live"}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                  "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "releaseQueued"}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                  "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "fenced"}
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ReleaseFollowsFence",
+      "expr": {
+        "op": "forall",
+        "var": "r",
+        "domain": {"kind": "named", "domain": "Resources"},
+        "body": {
+          "op": "implies",
+          "lhs": {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "released"}
+          },
+          "rhs": {
+            "op": "le",
+            "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {"op": "var_ref", "name": "reached"}
+          }
+        }
+      }
+    },
+    {
+      "id": "TicketWasIssued",
+      "expr": {
+        "op": "forall",
+        "var": "r",
+        "domain": {"kind": "named", "domain": "Resources"},
+        "body": {
+          "op": "and",
+          "items": [
+            {
+              "op": "le",
+              "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+              "rhs": {"op": "var_ref", "name": "issued"}
+            },
+            {
+              "op": "implies",
+              "lhs": {
+                "op": "or",
+                "items": [
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                    "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "fenced"}
+                  },
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                    "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "released"}
+                  }
+                ]
+              },
+              "rhs": {
+                "op": "gt",
+                "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+                "rhs": {"op": "int_lit", "value": 0}
+              }
+            },
+            {
+              "op": "implies",
+              "lhs": {
+                "op": "or",
+                "items": [
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                    "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "initializing"}
+                  },
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                    "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "live"}
+                  },
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                    "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "releaseQueued"}
+                  }
+                ]
+              },
+              "rhs": {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+                "rhs": {"op": "int_lit", "value": 0}
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "FenceOrder",
+      "expr": {
+        "op": "and",
+        "items": [
+          {"op": "le", "lhs": {"op": "var_ref", "name": "observed"}, "rhs": {"op": "var_ref", "name": "reached"}},
+          {"op": "le", "lhs": {"op": "var_ref", "name": "reached"}, "rhs": {"op": "var_ref", "name": "issued"}}
+        ]
+      }
+    }
+  ],
+  "symmetry": {
+    "domain": "Resources",
+    "group": "full_symmetric",
+    "rationale": "Resource identities are interchangeable within the same render command pipe."
+  },
+  "c3_spec": {
+    "domain": "Resources",
+    "slot_var": "r",
+    "ghost_vars": [
+      {"var": "issued", "kind": "non_decreasing_int"},
+      {"var": "reached", "kind": "non_decreasing_int"},
+      {"var": "observed", "kind": "non_decreasing_int"}
+    ],
+    "ghost_invariants": [
+      {
+        "id": "FenceOrder",
+        "expr": {
+          "op": "and",
+          "items": [
+            {
+              "op": "le",
+              "lhs": {"op": "var_ref", "name": "observed"},
+              "rhs": {"op": "var_ref", "name": "reached"}
+            },
+            {"op": "le", "lhs": {"op": "var_ref", "name": "reached"}, "rhs": {"op": "var_ref", "name": "issued"}}
+          ]
+        }
+      }
+    ],
+    "slot_invariants": [
+      {
+        "id": "FreeOnlyAfterRenderFence",
+        "expr": {
+          "op": "implies",
+          "lhs": {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "free"}
+          },
+          "rhs": {
+            "op": "and",
+            "items": [
+              {
+                "op": "not",
+                "expr": {"op": "map_index", "map": "rtReference", "index": {"op": "var_ref", "name": "r"}}
+              },
+              {
+                "op": "le",
+                "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+                "rhs": {"op": "var_ref", "name": "observed"}
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "RenderReferenceLifetime",
+        "expr": {
+          "op": "implies",
+          "lhs": {
+            "op": "not",
+            "expr": {
+              "op": "eq",
+              "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+              "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "free"}
+            }
+          },
+          "rhs": {
+            "op": "iff",
+            "lhs": {"op": "map_index", "map": "rtReference", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {
+              "op": "or",
+              "items": [
+                {
+                  "op": "eq",
+                  "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                  "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "live"}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                  "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "releaseQueued"}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                  "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "fenced"}
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "ReleaseFollowsFence",
+        "expr": {
+          "op": "implies",
+          "lhs": {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "released"}
+          },
+          "rhs": {
+            "op": "le",
+            "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+            "rhs": {"op": "var_ref", "name": "reached"}
+          }
+        }
+      },
+      {
+        "id": "TicketWasIssued",
+        "expr": {
+          "op": "and",
+          "items": [
+            {
+              "op": "le",
+              "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+              "rhs": {"op": "var_ref", "name": "issued"}
+            },
+            {
+              "op": "implies",
+              "lhs": {
+                "op": "or",
+                "items": [
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                    "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "fenced"}
+                  },
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                    "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "released"}
+                  }
+                ]
+              },
+              "rhs": {
+                "op": "gt",
+                "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+                "rhs": {"op": "int_lit", "value": 0}
+              }
+            },
+            {
+              "op": "implies",
+              "lhs": {
+                "op": "or",
+                "items": [
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                    "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "initializing"}
+                  },
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                    "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "live"}
+                  },
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+                    "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "releaseQueued"}
+                  }
+                ]
+              },
+              "rhs": {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "fenceId", "index": {"op": "var_ref", "name": "r"}},
+                "rhs": {"op": "int_lit", "value": 0}
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "ownership_token": {
+      "token_name": "ResourceOwner",
+      "owned_predicate": {
+        "op": "not",
+        "expr": {
+          "op": "eq",
+          "lhs": {"op": "map_index", "map": "life", "index": {"op": "var_ref", "name": "r"}},
+          "rhs": {"op": "enum_lit", "enum_name": "Lifetime", "variant": "free"}
+        }
+      },
+      "retired_predicate": {"op": "bool_lit", "value": false},
+      "acquire_action": "BeginInitResource",
+      "release_action": "FinishDestroy"
+    },
+    "local_actions": ["BeginInitResource", "InitResource", "BeginReleaseResource", "FinishDestroy"],
+    "global_actions": ["BeginFence", "PassRenderFence"],
+    "ghost_actions": ["PollCompletion"]
+  }
+}

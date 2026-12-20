@@ -1,0 +1,348 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "UEPSOPrecache",
+  "description": "PSO precaching with delayed scene proxy creation. A material change invalidates both required passes while older work may still finish.",
+  "constants": {"MaxMaterials": {"value": 4, "min_value": 1, "unbounded_symbolic": true}},
+  "domains": {
+    "Requests": {"size": {"kind": "param", "name": "MaxMaterials"}, "symmetric_elements": false, "unbounded_symbolic": false}
+  },
+  "variables": [
+    {
+      "name": "materialKey",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxMaterials"}}
+    },
+    {"name": "pendingKey", "ty": {"kind": "domain_ref", "domain": "Requests", "allow_zero_none": true}},
+    {
+      "name": "basePassKey",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxMaterials"}}
+    },
+    {
+      "name": "depthPassKey",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxMaterials"}}
+    },
+    {"name": "allRequiredReady", "ty": {"kind": "bool"}},
+    {"name": "sceneProxy", "ty": {"kind": "bool"}}
+  ],
+  "init": [
+    {"kind": "int", "var": "materialKey", "value": 0},
+    {"kind": "int", "var": "pendingKey", "value": 0},
+    {"kind": "int", "var": "basePassKey", "value": 0},
+    {"kind": "int", "var": "depthPassKey", "value": 0},
+    {"kind": "bool", "var": "allRequiredReady", "value": false},
+    {"kind": "bool", "var": "sceneProxy", "value": false}
+  ],
+  "actions": [
+    {
+      "id": "RequestMaterial",
+      "guard": {
+        "op": "lt",
+        "lhs": {"op": "var_ref", "name": "materialKey"},
+        "rhs": {"op": "const_ref", "name": "MaxMaterials"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "materialKey",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "materialKey"}, "rhs": {"op": "int_lit", "value": 1}}
+        },
+        {"kind": "scalar", "var": "basePassKey", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "depthPassKey", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "allRequiredReady", "value": {"op": "bool_lit", "value": false}},
+        {"kind": "scalar", "var": "sceneProxy", "value": {"op": "bool_lit", "value": false}}
+      ]
+    },
+    {
+      "id": "PrecachePSOs",
+      "guard": {
+        "op": "and",
+        "items": [
+          {"op": "gt", "lhs": {"op": "var_ref", "name": "materialKey"}, "rhs": {"op": "int_lit", "value": 0}},
+          {"op": "not", "expr": {"op": "var_ref", "name": "allRequiredReady"}},
+          {"op": "eq", "lhs": {"op": "var_ref", "name": "pendingKey"}, "rhs": {"op": "int_lit", "value": 0}}
+        ]
+      },
+      "updates": [{"kind": "scalar", "var": "pendingKey", "value": {"op": "var_ref", "name": "materialKey"}}]
+    },
+    {
+      "id": "BasePassReady",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "and",
+            "items": [
+              {"op": "gt", "lhs": {"op": "var_ref", "name": "materialKey"}, "rhs": {"op": "int_lit", "value": 0}},
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "pendingKey"},
+                "rhs": {"op": "var_ref", "name": "materialKey"}
+              }
+            ]
+          },
+          {"op": "eq", "lhs": {"op": "var_ref", "name": "basePassKey"}, "rhs": {"op": "int_lit", "value": 0}}
+        ]
+      },
+      "updates": [{"kind": "scalar", "var": "basePassKey", "value": {"op": "var_ref", "name": "pendingKey"}}]
+    },
+    {
+      "id": "DepthPassReady",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "and",
+            "items": [
+              {"op": "gt", "lhs": {"op": "var_ref", "name": "materialKey"}, "rhs": {"op": "int_lit", "value": 0}},
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "pendingKey"},
+                "rhs": {"op": "var_ref", "name": "materialKey"}
+              }
+            ]
+          },
+          {"op": "eq", "lhs": {"op": "var_ref", "name": "depthPassKey"}, "rhs": {"op": "int_lit", "value": 0}}
+        ]
+      },
+      "updates": [{"kind": "scalar", "var": "depthPassKey", "value": {"op": "var_ref", "name": "pendingKey"}}]
+    },
+    {
+      "id": "DiscardStaleResult",
+      "guard": {
+        "op": "and",
+        "items": [
+          {"op": "gt", "lhs": {"op": "var_ref", "name": "pendingKey"}, "rhs": {"op": "int_lit", "value": 0}},
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "pendingKey"},
+            "rhs": {"op": "var_ref", "name": "materialKey"}
+          }
+        ]
+      },
+      "updates": [{"kind": "scalar", "var": "pendingKey", "value": {"op": "int_lit", "value": 0}}]
+    },
+    {
+      "id": "CompletePrecache",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "and",
+            "items": [
+              {"op": "gt", "lhs": {"op": "var_ref", "name": "materialKey"}, "rhs": {"op": "int_lit", "value": 0}},
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "pendingKey"},
+                "rhs": {"op": "var_ref", "name": "materialKey"}
+              }
+            ]
+          },
+          {
+            "op": "and",
+            "items": [
+              {"op": "gt", "lhs": {"op": "var_ref", "name": "materialKey"}, "rhs": {"op": "int_lit", "value": 0}},
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "basePassKey"},
+                "rhs": {"op": "var_ref", "name": "materialKey"}
+              },
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "depthPassKey"},
+                "rhs": {"op": "var_ref", "name": "materialKey"}
+              }
+            ]
+          }
+        ]
+      },
+      "updates": [
+        {"kind": "scalar", "var": "allRequiredReady", "value": {"op": "bool_lit", "value": true}},
+        {"kind": "scalar", "var": "pendingKey", "value": {"op": "int_lit", "value": 0}}
+      ]
+    },
+    {
+      "id": "CreateSceneProxy",
+      "guard": {
+        "op": "and",
+        "items": [
+          {"op": "var_ref", "name": "allRequiredReady"},
+          {"op": "not", "expr": {"op": "var_ref", "name": "sceneProxy"}}
+        ]
+      },
+      "updates": [{"kind": "scalar", "var": "sceneProxy", "value": {"op": "bool_lit", "value": true}}]
+    }
+  ],
+  "safety": [
+    {
+      "id": "ProxyRequiresBothPasses",
+      "expr": {
+        "op": "implies",
+        "lhs": {"op": "var_ref", "name": "sceneProxy"},
+        "rhs": {
+          "op": "and",
+          "items": [
+            {"op": "gt", "lhs": {"op": "var_ref", "name": "materialKey"}, "rhs": {"op": "int_lit", "value": 0}},
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "basePassKey"},
+              "rhs": {"op": "var_ref", "name": "materialKey"}
+            },
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "depthPassKey"},
+              "rhs": {"op": "var_ref", "name": "materialKey"}
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "IgnoreObsoletePSOs",
+      "expr": {
+        "op": "and",
+        "items": [
+          {
+            "op": "or",
+            "items": [
+              {"op": "eq", "lhs": {"op": "var_ref", "name": "basePassKey"}, "rhs": {"op": "int_lit", "value": 0}},
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "basePassKey"},
+                "rhs": {"op": "var_ref", "name": "materialKey"}
+              }
+            ]
+          },
+          {
+            "op": "or",
+            "items": [
+              {"op": "eq", "lhs": {"op": "var_ref", "name": "depthPassKey"}, "rhs": {"op": "int_lit", "value": 0}},
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "depthPassKey"},
+                "rhs": {"op": "var_ref", "name": "materialKey"}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "inductive_invariants": [
+    {
+      "id": "ProxyRequiresBothPasses",
+      "expr": {
+        "op": "implies",
+        "lhs": {"op": "var_ref", "name": "sceneProxy"},
+        "rhs": {
+          "op": "and",
+          "items": [
+            {"op": "gt", "lhs": {"op": "var_ref", "name": "materialKey"}, "rhs": {"op": "int_lit", "value": 0}},
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "basePassKey"},
+              "rhs": {"op": "var_ref", "name": "materialKey"}
+            },
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "depthPassKey"},
+              "rhs": {"op": "var_ref", "name": "materialKey"}
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "IgnoreObsoletePSOs",
+      "expr": {
+        "op": "and",
+        "items": [
+          {
+            "op": "or",
+            "items": [
+              {"op": "eq", "lhs": {"op": "var_ref", "name": "basePassKey"}, "rhs": {"op": "int_lit", "value": 0}},
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "basePassKey"},
+                "rhs": {"op": "var_ref", "name": "materialKey"}
+              }
+            ]
+          },
+          {
+            "op": "or",
+            "items": [
+              {"op": "eq", "lhs": {"op": "var_ref", "name": "depthPassKey"}, "rhs": {"op": "int_lit", "value": 0}},
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "depthPassKey"},
+                "rhs": {"op": "var_ref", "name": "materialKey"}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ReadyForCurrentMaterial",
+      "expr": {
+        "op": "implies",
+        "lhs": {"op": "var_ref", "name": "allRequiredReady"},
+        "rhs": {
+          "op": "and",
+          "items": [
+            {
+              "op": "and",
+              "items": [
+                {
+                  "op": "gt",
+                  "lhs": {"op": "var_ref", "name": "materialKey"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "basePassKey"},
+                  "rhs": {"op": "var_ref", "name": "materialKey"}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "depthPassKey"},
+                  "rhs": {"op": "var_ref", "name": "materialKey"}
+                }
+              ]
+            },
+            {"op": "eq", "lhs": {"op": "var_ref", "name": "pendingKey"}, "rhs": {"op": "int_lit", "value": 0}}
+          ]
+        }
+      }
+    },
+    {
+      "id": "ProxyRequiresJoin",
+      "expr": {
+        "op": "implies",
+        "lhs": {"op": "var_ref", "name": "sceneProxy"},
+        "rhs": {"op": "var_ref", "name": "allRequiredReady"}
+      }
+    },
+    {
+      "id": "KeyOrder",
+      "expr": {
+        "op": "le",
+        "lhs": {"op": "var_ref", "name": "pendingKey"},
+        "rhs": {"op": "var_ref", "name": "materialKey"}
+      }
+    }
+  ],
+  "symmetry": {"domain": "Requests", "group": "none", "rationale": "PSO requests use increasing material keys."},
+  "liveness": {
+    "property_id": "LatestProxyCreated",
+    "weak_fairness": [
+      {"action_id": "PrecachePSOs"},
+      {"action_id": "BasePassReady"},
+      {"action_id": "DepthPassReady"},
+      {"action_id": "DiscardStaleResult"},
+      {"action_id": "CompletePrecache"},
+      {"action_id": "CreateSceneProxy"}
+    ],
+    "tla_module": "UEPSOPrecache.tla",
+    "tla_config": "UEPSOPrecache.cfg",
+    "description": "After the last material change the base and depth PSOs complete and a scene proxy is created."
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": "variant_space.v1",
+  "space_id": "ue_color",
+  "axes": [
+    {"name": "stage", "values": ["ps"]},
+    {"name": "platform", "values": ["SM6"]},
+    {"name": "shader", "values": ["ColorPass"]},
+    {"name": "entry", "values": ["MainPS"]},
+    {"name": "model", "values": ["ps_6_6"]},
+    {"name": "asset", "values": ["surface"]},
+    {"name": "color_space", "values": ["linear"]}
+  ],
+  "manifest_mapping": {
+    "axis_sources": {
+      "stage": "@stage",
+      "platform": "@platform",
+      "shader": "@logical_name",
+      "entry": "@entry_point",
+      "model": "@shader_model",
+      "asset": "tag:material"
+    }
+  }
+}

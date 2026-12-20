@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.spv binary
+*.dxil binary
+*.dxbc binary
+*.zip binary
+*.exe binary

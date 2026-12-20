@@ -1,0 +1,47 @@
+[workspace]
+members = [
+    "crates/ir",
+    "crates/smt",
+    "crates/spirv_frontend",
+    "crates/wgsl_frontend",
+    "crates/dxil_frontend",
+    "crates/dxbc_frontend",
+    "crates/msl_frontend",
+    "crates/gles_frontend",
+    "crates/readback",
+    "crates/passes",
+    "crates/protocol",
+    "crates/engines",
+    "crates/cli",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license-file = "LICENSE"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+hex = "0.4"
+thiserror = "2.0"
+rayon = "1.10"
+clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
+naga = { version = "31.0.1", default-features = false, features = ["wgsl-in", "glsl-in", "spv-out"] }
+rspirv = "0.13.0"
+flate2 = { version = "1.0", default-features = false, features = ["rust_backend"] }
+
+sv_engines = { path = "crates/engines" }
+sv_ir = { path = "crates/ir" }
+sv_smt = { path = "crates/smt" }
+sv_wgsl_frontend = { path = "crates/wgsl_frontend" }
+sv_spirv_frontend = { path = "crates/spirv_frontend" }
+sv_dxil_frontend = { path = "crates/dxil_frontend" }
+sv_dxbc_frontend = { path = "crates/dxbc_frontend" }
+sv_msl_frontend = { path = "crates/msl_frontend" }
+sv_gles_frontend = { path = "crates/gles_frontend" }
+sv_readback = { path = "crates/readback" }
+sv_passes = { path = "crates/passes" }
+sv_protocol = { path = "crates/protocol" }

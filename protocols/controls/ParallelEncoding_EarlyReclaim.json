@@ -1,0 +1,263 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "ParallelEncoding_EarlyReclaim",
+  "description": "Fault injection. Reclamation is allowed one frame before the retirement deadline.",
+  "constants": {
+    "NumObjects": {"value": 2, "min_value": 1, "unbounded_symbolic": true},
+    "RetireDelay": {"value": 3, "min_value": 1, "unbounded_symbolic": true},
+    "MaxFrame": {"value": 5, "min_value": 2, "unbounded_symbolic": true}
+  },
+  "domains": {"Objects": {"size": {"kind": "param", "name": "NumObjects"}, "symmetric_elements": true}},
+  "enums": {"ObjectState": ["live", "retiring", "freed"]},
+  "variables": [
+    {
+      "name": "currentFrame",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxFrame"}}
+    },
+    {
+      "name": "completedFrame",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxFrame"}}
+    },
+    {
+      "name": "objState",
+      "ty": {"kind": "map", "domain": "Objects", "codomain": {"kind": "enum", "enum_name": "ObjectState"}}
+    },
+    {"name": "submitted", "ty": {"kind": "map", "domain": "Objects", "codomain": {"kind": "bool"}}},
+    {"name": "encoding", "ty": {"kind": "map", "domain": "Objects", "codomain": {"kind": "bool"}}},
+    {
+      "name": "retireDeadline",
+      "ty": {
+        "kind": "map",
+        "domain": "Objects",
+        "codomain": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxFrame"}}
+      }
+    }
+  ],
+  "init": [
+    {"kind": "int", "var": "currentFrame", "value": 0},
+    {"kind": "int", "var": "completedFrame", "value": 0},
+    {"kind": "map_const_enum", "var": "objState", "variant": "live"},
+    {"kind": "map_const_bool", "var": "submitted", "value": false},
+    {"kind": "map_const_bool", "var": "encoding", "value": false},
+    {"kind": "map_const_int", "var": "retireDeadline", "value": 0}
+  ],
+  "actions": [
+    {
+      "id": "SubmitForEncode",
+      "params": [{"kind": "domain", "name": "o", "domain": "Objects"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "objState", "index": {"op": "var_ref", "name": "o"}},
+            "rhs": {"op": "enum_lit", "enum_name": "ObjectState", "variant": "live"}
+          },
+          {"op": "not", "expr": {"op": "map_index", "map": "submitted", "index": {"op": "var_ref", "name": "o"}}},
+          {"op": "not", "expr": {"op": "map_index", "map": "encoding", "index": {"op": "var_ref", "name": "o"}}}
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "submitted",
+          "index": {"op": "var_ref", "name": "o"},
+          "value": {"op": "bool_lit", "value": true}
+        }
+      ]
+    },
+    {
+      "id": "BeginParallelEncode",
+      "params": [{"kind": "domain", "name": "o", "domain": "Objects"}],
+      "guard": {"op": "map_index", "map": "submitted", "index": {"op": "var_ref", "name": "o"}},
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "submitted",
+          "index": {"op": "var_ref", "name": "o"},
+          "value": {"op": "bool_lit", "value": false}
+        },
+        {
+          "kind": "map_point",
+          "var": "encoding",
+          "index": {"op": "var_ref", "name": "o"},
+          "value": {"op": "bool_lit", "value": true}
+        }
+      ]
+    },
+    {
+      "id": "FinishParallelEncode",
+      "params": [{"kind": "domain", "name": "o", "domain": "Objects"}],
+      "guard": {"op": "map_index", "map": "encoding", "index": {"op": "var_ref", "name": "o"}},
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "encoding",
+          "index": {"op": "var_ref", "name": "o"},
+          "value": {"op": "bool_lit", "value": false}
+        }
+      ]
+    },
+    {
+      "id": "BeginRetire",
+      "params": [{"kind": "domain", "name": "o", "domain": "Objects"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "objState", "index": {"op": "var_ref", "name": "o"}},
+            "rhs": {"op": "enum_lit", "enum_name": "ObjectState", "variant": "live"}
+          },
+          {
+            "op": "le",
+            "lhs": {
+              "op": "add",
+              "lhs": {"op": "var_ref", "name": "currentFrame"},
+              "rhs": {"op": "const_ref", "name": "RetireDelay"}
+            },
+            "rhs": {"op": "const_ref", "name": "MaxFrame"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "objState",
+          "index": {"op": "var_ref", "name": "o"},
+          "value": {"op": "enum_lit", "enum_name": "ObjectState", "variant": "retiring"}
+        },
+        {
+          "kind": "map_point",
+          "var": "retireDeadline",
+          "index": {"op": "var_ref", "name": "o"},
+          "value": {
+            "op": "add",
+            "lhs": {"op": "var_ref", "name": "currentFrame"},
+            "rhs": {"op": "const_ref", "name": "RetireDelay"}
+          }
+        }
+      ]
+    },
+    {
+      "id": "AdvanceFrame",
+      "guard": {
+        "op": "lt",
+        "lhs": {"op": "var_ref", "name": "currentFrame"},
+        "rhs": {"op": "const_ref", "name": "MaxFrame"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "currentFrame",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "currentFrame"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "GpuCompleteFrame",
+      "guard": {
+        "op": "lt",
+        "lhs": {"op": "var_ref", "name": "completedFrame"},
+        "rhs": {"op": "var_ref", "name": "currentFrame"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "completedFrame",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "completedFrame"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "ReclaimRetired",
+      "params": [{"kind": "domain", "name": "o", "domain": "Objects"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "objState", "index": {"op": "var_ref", "name": "o"}},
+            "rhs": {"op": "enum_lit", "enum_name": "ObjectState", "variant": "retiring"}
+          },
+          {"op": "not", "expr": {"op": "map_index", "map": "submitted", "index": {"op": "var_ref", "name": "o"}}},
+          {"op": "not", "expr": {"op": "map_index", "map": "encoding", "index": {"op": "var_ref", "name": "o"}}},
+          {
+            "op": "ge",
+            "lhs": {
+              "op": "add",
+              "lhs": {"op": "var_ref", "name": "completedFrame"},
+              "rhs": {"op": "int_lit", "value": 1}
+            },
+            "rhs": {"op": "map_index", "map": "retireDeadline", "index": {"op": "var_ref", "name": "o"}}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "objState",
+          "index": {"op": "var_ref", "name": "o"},
+          "value": {"op": "enum_lit", "enum_name": "ObjectState", "variant": "freed"}
+        }
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "NoUseAfterFreeDuringEncode",
+      "expr": {
+        "op": "forall",
+        "var": "o",
+        "domain": {"kind": "named", "domain": "Objects"},
+        "body": {
+          "op": "implies",
+          "lhs": {
+            "op": "or",
+            "items": [
+              {"op": "map_index", "map": "submitted", "index": {"op": "var_ref", "name": "o"}},
+              {"op": "map_index", "map": "encoding", "index": {"op": "var_ref", "name": "o"}}
+            ]
+          },
+          "rhs": {
+            "op": "not",
+            "expr": {
+              "op": "eq",
+              "lhs": {"op": "map_index", "map": "objState", "index": {"op": "var_ref", "name": "o"}},
+              "rhs": {"op": "enum_lit", "enum_name": "ObjectState", "variant": "freed"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "NoPrematureDeferredReclaim",
+      "expr": {
+        "op": "forall",
+        "var": "o",
+        "domain": {"kind": "named", "domain": "Objects"},
+        "body": {
+          "op": "implies",
+          "lhs": {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "objState", "index": {"op": "var_ref", "name": "o"}},
+            "rhs": {"op": "enum_lit", "enum_name": "ObjectState", "variant": "freed"}
+          },
+          "rhs": {
+            "op": "ge",
+            "lhs": {"op": "var_ref", "name": "completedFrame"},
+            "rhs": {"op": "map_index", "map": "retireDeadline", "index": {"op": "var_ref", "name": "o"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "FrameMonotonicity",
+      "expr": {
+        "op": "le",
+        "lhs": {"op": "var_ref", "name": "completedFrame"},
+        "rhs": {"op": "var_ref", "name": "currentFrame"}
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema_version": "capabilities.v1",
+  "profile_id": "ue_rhi_sm6",
+  "backend": "d3d12",
+  "max_shader_model": "6.6",
+  "supported_stages": [
+    "cs",
+    "ps",
+    "vs"
+  ],
+  "features": {
+    "wave_ops": true,
+    "native_16bit_types": true,
+    "bindless_resource_heap": true,
+    "bindless_sampler_heap": true,
+    "non_uniform_resource_index": true
+  },
+  "wave_sizes": [
+    32,
+    64
+  ],
+  "max_workgroup_invocations": 1024,
+  "max_shared_memory_bytes": 32768,
+  "formats": {
+    "RGBA8_UNORM": {
+      "renderable": true,
+      "blendable": true,
+      "sampleable": true
+    },
+    "RGBA16_FLOAT": {
+      "renderable": true,
+      "blendable": true,
+      "sampleable": true
+    },
+    "D32_FLOAT": {
+      "depth_stencil": true
+    }
+  },
+  "creation_whitelist": {
+    "render_target_formats": [
+      "RGBA8_UNORM",
+      "RGBA16_FLOAT"
+    ],
+    "depth_stencil_formats": [
+      "D32_FLOAT"
+    ]
+  }
+}

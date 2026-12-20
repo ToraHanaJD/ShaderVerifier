@@ -1,0 +1,26 @@
+{
+  "schema_version": "domain_contract.v1",
+  "contract_set_id": "custom_ExposureScale",
+  "symbols": [
+    {
+      "name": "ExposureScale",
+      "ty": "fp32",
+      "host_verified": false
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "range_ExposureScale",
+      "expression": "isfinite(ExposureScale) && ExposureScale >= 0.001 && ExposureScale <= 1000",
+      "host_verified": false
+    }
+  ],
+  "vacuity_guard": {
+    "required": true,
+    "canonical_witness": {
+      "ExposureScale": 1
+    },
+    "require_finite_inputs": true,
+    "reject_unsat_premises": true
+  }
+}

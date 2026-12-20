@@ -1,0 +1,287 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "CrossThreadSharedState",
+  "description": "Exclusive owner writes and concurrent worker reads of shared rendering state with wrapping epochs.",
+  "constants": {"NumWorkers": {"value": 2, "min_value": 1, "unbounded_symbolic": true}},
+  "domains": {"Workers": {"size": {"kind": "param", "name": "NumWorkers"}, "symmetric_elements": true}},
+  "enums": {"LockState": ["unlocked", "writer_held", "readers_held"]},
+  "variables": [
+    {"name": "lockState", "ty": {"kind": "enum", "enum_name": "LockState"}},
+    {"name": "ownerWriting", "ty": {"kind": "bool"}},
+    {"name": "workerReading", "ty": {"kind": "map", "domain": "Workers", "codomain": {"kind": "bool"}}},
+    {
+      "name": "readerCount",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "NumWorkers"}}
+    },
+    {"name": "stateEpoch", "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "const", "value": 3}}}
+  ],
+  "init": [
+    {"kind": "enum", "var": "lockState", "variant": "unlocked"},
+    {"kind": "bool", "var": "ownerWriting", "value": false},
+    {"kind": "map_const_bool", "var": "workerReading", "value": false},
+    {"kind": "int", "var": "readerCount", "value": 0},
+    {"kind": "int", "var": "stateEpoch", "value": 0}
+  ],
+  "actions": [
+    {
+      "id": "OwnerAcquireWrite",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "var_ref", "name": "lockState"},
+            "rhs": {"op": "enum_lit", "enum_name": "LockState", "variant": "unlocked"}
+          },
+          {"op": "eq", "lhs": {"op": "var_ref", "name": "readerCount"}, "rhs": {"op": "int_lit", "value": 0}}
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "lockState",
+          "value": {"op": "enum_lit", "enum_name": "LockState", "variant": "writer_held"}
+        },
+        {"kind": "scalar", "var": "ownerWriting", "value": {"op": "bool_lit", "value": true}}
+      ]
+    },
+    {
+      "id": "OwnerCommitWrite",
+      "guard": {"op": "var_ref", "name": "ownerWriting"},
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "lockState",
+          "value": {"op": "enum_lit", "enum_name": "LockState", "variant": "unlocked"}
+        },
+        {"kind": "scalar", "var": "ownerWriting", "value": {"op": "bool_lit", "value": false}},
+        {
+          "kind": "scalar",
+          "var": "stateEpoch",
+          "value": {
+            "op": "ite",
+            "cond": {"op": "eq", "lhs": {"op": "var_ref", "name": "stateEpoch"}, "rhs": {"op": "int_lit", "value": 3}},
+            "then_expr": {"op": "int_lit", "value": 0},
+            "else_expr": {"op": "add", "lhs": {"op": "var_ref", "name": "stateEpoch"}, "rhs": {"op": "int_lit", "value": 1}}
+          }
+        }
+      ]
+    },
+    {
+      "id": "WorkerAcquireRead",
+      "params": [{"kind": "domain", "name": "w", "domain": "Workers"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "not",
+            "expr": {"op": "map_index", "map": "workerReading", "index": {"op": "var_ref", "name": "w"}}
+          },
+          {
+            "op": "not",
+            "expr": {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "lockState"},
+              "rhs": {"op": "enum_lit", "enum_name": "LockState", "variant": "writer_held"}
+            }
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "lockState",
+          "value": {"op": "enum_lit", "enum_name": "LockState", "variant": "readers_held"}
+        },
+        {
+          "kind": "map_point",
+          "var": "workerReading",
+          "index": {"op": "var_ref", "name": "w"},
+          "value": {"op": "bool_lit", "value": true}
+        },
+        {
+          "kind": "scalar",
+          "var": "readerCount",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "readerCount"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "WorkerReleaseRead",
+      "params": [{"kind": "domain", "name": "w", "domain": "Workers"}],
+      "guard": {"op": "map_index", "map": "workerReading", "index": {"op": "var_ref", "name": "w"}},
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "workerReading",
+          "index": {"op": "var_ref", "name": "w"},
+          "value": {"op": "bool_lit", "value": false}
+        },
+        {
+          "kind": "scalar",
+          "var": "readerCount",
+          "value": {"op": "sub", "lhs": {"op": "var_ref", "name": "readerCount"}, "rhs": {"op": "int_lit", "value": 1}}
+        },
+        {
+          "kind": "scalar",
+          "var": "lockState",
+          "value": {
+            "op": "ite",
+            "cond": {"op": "eq", "lhs": {"op": "var_ref", "name": "readerCount"}, "rhs": {"op": "int_lit", "value": 1}},
+            "then_expr": {"op": "enum_lit", "enum_name": "LockState", "variant": "unlocked"},
+            "else_expr": {"op": "var_ref", "name": "lockState"}
+          }
+        }
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "NoConcurrentUnsyncReadWrite",
+      "expr": {
+        "op": "forall",
+        "var": "w",
+        "domain": {"kind": "named", "domain": "Workers"},
+        "body": {
+          "op": "not",
+          "expr": {
+            "op": "and",
+            "items": [
+              {"op": "var_ref", "name": "ownerWriting"},
+              {"op": "map_index", "map": "workerReading", "index": {"op": "var_ref", "name": "w"}}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "LockMatchesActiveUsers",
+      "expr": {
+        "op": "and",
+        "items": [
+          {
+            "op": "implies",
+            "lhs": {"op": "var_ref", "name": "ownerWriting"},
+            "rhs": {
+              "op": "and",
+              "items": [
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "lockState"},
+                  "rhs": {"op": "enum_lit", "enum_name": "LockState", "variant": "writer_held"}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "readerCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                }
+              ]
+            }
+          },
+          {
+            "op": "implies",
+            "lhs": {"op": "gt", "lhs": {"op": "var_ref", "name": "readerCount"}, "rhs": {"op": "int_lit", "value": 0}},
+            "rhs": {
+              "op": "and",
+              "items": [
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "lockState"},
+                  "rhs": {"op": "enum_lit", "enum_name": "LockState", "variant": "readers_held"}
+                },
+                {"op": "not", "expr": {"op": "var_ref", "name": "ownerWriting"}}
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "inductive_invariants": [
+    {
+      "id": "NoConcurrentUnsyncReadWrite",
+      "expr": {
+        "op": "forall",
+        "var": "w",
+        "domain": {"kind": "named", "domain": "Workers"},
+        "body": {
+          "op": "not",
+          "expr": {
+            "op": "and",
+            "items": [
+              {"op": "var_ref", "name": "ownerWriting"},
+              {"op": "map_index", "map": "workerReading", "index": {"op": "var_ref", "name": "w"}}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "LockMatchesActiveUsers",
+      "expr": {
+        "op": "and",
+        "items": [
+          {
+            "op": "implies",
+            "lhs": {"op": "var_ref", "name": "ownerWriting"},
+            "rhs": {
+              "op": "and",
+              "items": [
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "lockState"},
+                  "rhs": {"op": "enum_lit", "enum_name": "LockState", "variant": "writer_held"}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "readerCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                }
+              ]
+            }
+          },
+          {
+            "op": "implies",
+            "lhs": {"op": "gt", "lhs": {"op": "var_ref", "name": "readerCount"}, "rhs": {"op": "int_lit", "value": 0}},
+            "rhs": {
+              "op": "and",
+              "items": [
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "lockState"},
+                  "rhs": {"op": "enum_lit", "enum_name": "LockState", "variant": "readers_held"}
+                },
+                {"op": "not", "expr": {"op": "var_ref", "name": "ownerWriting"}}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ReaderCountMatchesMap",
+      "expr": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "readerCount"},
+        "rhs": {
+          "op": "count",
+          "var": "w",
+          "domain": "Workers",
+          "body": {"op": "map_index", "map": "workerReading", "index": {"op": "var_ref", "name": "w"}}
+        }
+      }
+    }
+  ],
+  "liveness": {
+    "property_id": "UsersEventuallyRelease",
+    "weak_fairness": [{"action_id": "OwnerCommitWrite"}, {"action_id": "WorkerReleaseRead", "quantified_domain": "Workers"}],
+    "tla_module": "CrossThreadSharedState.tla",
+    "tla_config": "CrossThreadSharedState.cfg",
+    "description": "The owner eventually commits each write and each active worker eventually releases its read."
+  },
+  "symmetry": {
+    "domain": "Workers",
+    "group": "full_symmetric",
+    "rationale": "Workers have identical read permissions and transitions."
+  }
+}

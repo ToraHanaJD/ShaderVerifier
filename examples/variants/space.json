@@ -1,0 +1,98 @@
+{
+  "schema_version": "variant_space.v1",
+  "space_id": "pbr_forward_lighting",
+  "axes": [
+    {
+      "name": "shading_model",
+      "values": [
+        "lit",
+        "unlit"
+      ]
+    },
+    {
+      "name": "shadow_mode",
+      "values": [
+        "none",
+        "pcf",
+        "cascade"
+      ]
+    },
+    {
+      "name": "skinning",
+      "values": [
+        "static",
+        "skinned"
+      ]
+    },
+    {
+      "name": "fog",
+      "values": [
+        "off",
+        "exp"
+      ]
+    },
+    {
+      "name": "output_space",
+      "values": [
+        "linear",
+        "srgb"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "unlit_skips_shadows",
+      "description": "Unlit materials do not sample shadow maps.",
+      "expr": {
+        "op": "implies",
+        "premise": {
+          "op": "eq",
+          "axis": "shading_model",
+          "value": "unlit"
+        },
+        "conclusion": {
+          "op": "eq",
+          "axis": "shadow_mode",
+          "value": "none"
+        }
+      }
+    },
+    {
+      "rule_id": "skinned_cascade_fog_budget",
+      "description": "Skinned cascaded-shadow fog passes target sRGB output only.",
+      "expr": {
+        "op": "not",
+        "expr": {
+          "op": "and",
+          "items": [
+            {
+              "op": "eq",
+              "axis": "shading_model",
+              "value": "lit"
+            },
+            {
+              "op": "eq",
+              "axis": "shadow_mode",
+              "value": "cascade"
+            },
+            {
+              "op": "eq",
+              "axis": "skinning",
+              "value": "skinned"
+            },
+            {
+              "op": "eq",
+              "axis": "fog",
+              "value": "exp"
+            },
+            {
+              "op": "eq",
+              "axis": "output_space",
+              "value": "linear"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

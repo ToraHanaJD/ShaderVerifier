@@ -1,0 +1,299 @@
+{
+  "schema_version": "1.1",
+  "contract_suite": "ue55_common_pbr_domain",
+  "description": "Post-decode inputs for isotropic punctual lighting. All arithmetic and bounds in the predicate are binary32. Verifying samples does not certify arbitrary engine-created buffers.",
+  "abi_ref": "../abi/canonical_bxdf.hlsli",
+  "abi_version_hex": "0x53564231",
+  "min_roughness": 0.02,
+  "min_roughness_source_ref": "UE SceneView.cpp and CapsuleLightIntegrate.ush:120. Post-decode point-light profile only.",
+  "color_space": {
+    "working_space": "linear_srgb_rec709",
+    "base_color_range": [
+      0,
+      1
+    ],
+    "hdr_light_radiance_range": "nonnegative_finite_binary32",
+    "denorm_and_special_values": "subnormals admitted; NaN and infinities rejected, NOT assumed impossible in the renderer"
+  },
+  "raw_buffer_abi_layout": {
+    "srv_binding": {
+      "class": "SRV",
+      "shape": "RawBuffer",
+      "space": 0,
+      "slot": 0,
+      "stride_bytes": 80
+    },
+    "uav_binding": {
+      "class": "UAV",
+      "shape": "RawBuffer",
+      "space": 0,
+      "slot": 0,
+      "stride_bytes": 64
+    },
+    "input_fields": [
+      {
+        "name": "N",
+        "type": "float3",
+        "byte_offset": 0
+      },
+      {
+        "name": "Roughness",
+        "type": "float",
+        "byte_offset": 12
+      },
+      {
+        "name": "V",
+        "type": "float3",
+        "byte_offset": 16
+      },
+      {
+        "name": "Metallic",
+        "type": "float",
+        "byte_offset": 28
+      },
+      {
+        "name": "L",
+        "type": "float3",
+        "byte_offset": 32
+      },
+      {
+        "name": "Specular",
+        "type": "float",
+        "byte_offset": 44
+      },
+      {
+        "name": "BaseColor",
+        "type": "float3",
+        "byte_offset": 48
+      },
+      {
+        "name": "Falloff",
+        "type": "float",
+        "byte_offset": 60
+      },
+      {
+        "name": "FalloffColor",
+        "type": "float3",
+        "byte_offset": 64
+      },
+      {
+        "name": "SurfaceShadow",
+        "type": "float",
+        "byte_offset": 76
+      }
+    ],
+    "output_fields": [
+      {
+        "name": "DirectDiffuse",
+        "type": "float3",
+        "byte_offset": 0
+      },
+      {
+        "name": "NoL_Clamped",
+        "type": "float",
+        "byte_offset": 12
+      },
+      {
+        "name": "DirectSpecular",
+        "type": "float3",
+        "byte_offset": 16
+      },
+      {
+        "name": "NoV_Clamped",
+        "type": "float",
+        "byte_offset": 28
+      },
+      {
+        "name": "TotalDirect",
+        "type": "float3",
+        "byte_offset": 32
+      },
+      {
+        "name": "EnergyPreservation",
+        "type": "float",
+        "byte_offset": 44
+      },
+      {
+        "name": "F0_Evaluated",
+        "type": "float3",
+        "byte_offset": 48
+      },
+      {
+        "name": "AbiVersion",
+        "type": "uint",
+        "byte_offset": 60
+      }
+    ]
+  },
+  "input_domains": [
+    {
+      "id": "domain_unit_normal_N",
+      "kind": "unit_normal",
+      "symbols": [
+        "N.x",
+        "N.y",
+        "N.z"
+      ],
+      "epsilon": 0.0001,
+      "host_verified": false
+    },
+    {
+      "id": "domain_unit_view_V",
+      "kind": "unit_normal",
+      "symbols": [
+        "V.x",
+        "V.y",
+        "V.z"
+      ],
+      "epsilon": 0.0001,
+      "host_verified": false
+    },
+    {
+      "id": "domain_unit_light_L",
+      "kind": "unit_normal",
+      "symbols": [
+        "L.x",
+        "L.y",
+        "L.z"
+      ],
+      "epsilon": 0.0001,
+      "host_verified": false
+    },
+    {
+      "id": "domain_unit_interval_pbr",
+      "kind": "unit_interval",
+      "symbols": [
+        "Roughness",
+        "Metallic",
+        "Specular",
+        "BaseColor.x",
+        "BaseColor.y",
+        "BaseColor.z",
+        "SurfaceShadow"
+      ],
+      "host_verified": false
+    },
+    {
+      "id": "domain_finite_hdr_light",
+      "kind": "finite",
+      "symbols": [
+        "Falloff",
+        "FalloffColor.x",
+        "FalloffColor.y",
+        "FalloffColor.z"
+      ],
+      "host_verified": false
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "pbr_roughness_floor",
+      "source": "binding",
+      "host_verified": false,
+      "expression": "Roughness >= 0.02 && Roughness <= 1.0"
+    },
+    {
+      "contract_id": "pbr_unit_normal_N",
+      "source": "binding",
+      "host_verified": false,
+      "expression": "0.9999 <= (N.x*N.x + N.y*N.y + N.z*N.z) && (N.x*N.x + N.y*N.y + N.z*N.z) <= 1.0001"
+    },
+    {
+      "contract_id": "pbr_unit_view_V",
+      "source": "binding",
+      "host_verified": false,
+      "expression": "0.9999 <= (V.x*V.x + V.y*V.y + V.z*V.z) && (V.x*V.x + V.y*V.y + V.z*V.z) <= 1.0001"
+    },
+    {
+      "contract_id": "pbr_unit_light_L",
+      "source": "binding",
+      "host_verified": false,
+      "expression": "0.9999 <= (L.x*L.x + L.y*L.y + L.z*L.z) && (L.x*L.x + L.y*L.y + L.z*L.z) <= 1.0001"
+    },
+    {
+      "contract_id": "pbr_positive_hemisphere",
+      "source": "binding",
+      "host_verified": false,
+      "expression": "(N.x*V.x + N.y*V.y + N.z*V.z) >= 0.0 && (N.x*L.x + N.y*L.y + N.z*L.z) >= 0.0"
+    },
+    {
+      "contract_id": "pbr_defined_half_vector",
+      "source": "binding",
+      "host_verified": false,
+      "expression": "(V.x*L.x + V.y*L.y + V.z*L.z) > -1.0",
+      "description": "BxDF initialization uses rsqrt(2+2*VoL). Antipodal inputs, including nominally unit vectors rounded past -1, are separate robustness cases, not evidence of equivalence."
+    },
+    {
+      "contract_id": "pbr_channels_unit_interval",
+      "source": "binding",
+      "host_verified": false,
+      "expression": "Metallic >= 0.0 && Metallic <= 1.0 && Specular >= 0.0 && Specular <= 1.0 && SurfaceShadow >= 0.0 && SurfaceShadow <= 1.0"
+    },
+    {
+      "contract_id": "pbr_basecolor_linear_unit",
+      "source": "binding",
+      "host_verified": false,
+      "expression": "BaseColor.x >= 0.0 && BaseColor.x <= 1.0 && BaseColor.y >= 0.0 && BaseColor.y <= 1.0 && BaseColor.z >= 0.0 && BaseColor.z <= 1.0"
+    },
+    {
+      "contract_id": "pbr_hdr_light_nonneg_finite",
+      "source": "binding",
+      "host_verified": false,
+      "expression": "isfinite(Falloff) && Falloff >= 0.0 && isfinite(FalloffColor.x) && FalloffColor.x >= 0.0 && isfinite(FalloffColor.y) && FalloffColor.y >= 0.0 && isfinite(FalloffColor.z) && FalloffColor.z >= 0.0"
+    }
+  ],
+  "vacuity_guard": {
+    "require_joint_sat": true,
+    "require_finite_inputs": true,
+    "reject_unsat_premises": true,
+    "canonical_witness": {
+      "N": [
+        0,
+        0,
+        1
+      ],
+      "V": [
+        0,
+        0,
+        1
+      ],
+      "L": [
+        0,
+        0,
+        1
+      ],
+      "Roughness": 0.5,
+      "Metallic": 0,
+      "Specular": 0.5,
+      "BaseColor": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "Falloff": 1,
+      "FalloffColor": [
+        1,
+        1,
+        1
+      ],
+      "SurfaceShadow": 1
+    },
+    "unverified_host_policy": "Use certified input bytes for the checked fixtures only. A domain SAT query is never a proof of equality or absence of overflow.",
+    "negative_controls": [
+      "non-unit and back-facing directions",
+      "exactly antipodal half vector",
+      "roughness below floor",
+      "NaN/+Inf/-Inf in every lane",
+      "negative attenuation",
+      "out-of-range material and visibility"
+    ],
+    "positive_controls": [
+      "distinct interior and nonzero radiance",
+      "NoV=0 and/or NoL=0 with valid half vector",
+      "near-opposed directions",
+      "roughness=0.02 and 1",
+      "fully shadowed and metallic",
+      "extreme finite HDR including fp16 overflow range"
+    ]
+  }
+}

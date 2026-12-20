@@ -1,0 +1,626 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "SessionResourceConservation",
+  "description": "Render context initialization, failure rollback, duplicate-open rejection, descriptor pool rotation and device-lost recovery.",
+  "constants": {"MaxPendingRetirements": {"value": 2, "min_value": 1, "unbounded_symbolic": true}},
+  "enums": {"SessionState": ["closed", "alloc_rt", "alloc_depth", "alloc_vb", "open", "closing", "device_lost"]},
+  "variables": [
+    {"name": "sessionState", "ty": {"kind": "enum", "enum_name": "SessionState"}},
+    {"name": "rtCount", "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "const", "value": 2}}},
+    {"name": "depthCount", "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "const", "value": 2}}},
+    {"name": "vertexBufferCount", "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "const", "value": 2}}},
+    {
+      "name": "descriptorPoolCount",
+      "ty": {
+        "kind": "bounded_int",
+        "min": 0,
+        "max": {"kind": "param_plus", "name": "MaxPendingRetirements", "offset": 1}
+      }
+    },
+    {
+      "name": "pendingRetirements",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxPendingRetirements"}}
+    }
+  ],
+  "init": [
+    {"kind": "enum", "var": "sessionState", "variant": "closed"},
+    {"kind": "int", "var": "rtCount", "value": 0},
+    {"kind": "int", "var": "depthCount", "value": 0},
+    {"kind": "int", "var": "vertexBufferCount", "value": 0},
+    {"kind": "int", "var": "descriptorPoolCount", "value": 0},
+    {"kind": "int", "var": "pendingRetirements", "value": 0}
+  ],
+  "actions": [
+    {
+      "id": "BeginOpen",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "sessionState"},
+        "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closed"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_rt"}
+        },
+        {"kind": "scalar", "var": "rtCount", "value": {"op": "int_lit", "value": 1}}
+      ]
+    },
+    {
+      "id": "AllocDepth",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "sessionState"},
+        "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_rt"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_depth"}
+        },
+        {"kind": "scalar", "var": "depthCount", "value": {"op": "int_lit", "value": 1}}
+      ]
+    },
+    {
+      "id": "AllocVertexBuffer",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "sessionState"},
+        "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_depth"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_vb"}
+        },
+        {"kind": "scalar", "var": "vertexBufferCount", "value": {"op": "int_lit", "value": 1}}
+      ]
+    },
+    {
+      "id": "FinishOpen",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "sessionState"},
+        "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_vb"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "open"}
+        },
+        {"kind": "scalar", "var": "descriptorPoolCount", "value": {"op": "int_lit", "value": 1}}
+      ]
+    },
+    {
+      "id": "RollbackFromRt",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "sessionState"},
+        "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_rt"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closed"}
+        },
+        {"kind": "scalar", "var": "rtCount", "value": {"op": "int_lit", "value": 0}}
+      ]
+    },
+    {
+      "id": "RollbackFromDepth",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "sessionState"},
+        "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_depth"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closed"}
+        },
+        {"kind": "scalar", "var": "rtCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "depthCount", "value": {"op": "int_lit", "value": 0}}
+      ]
+    },
+    {
+      "id": "RollbackFromVertexBuffer",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "sessionState"},
+        "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_vb"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closed"}
+        },
+        {"kind": "scalar", "var": "rtCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "depthCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "vertexBufferCount", "value": {"op": "int_lit", "value": 0}}
+      ]
+    },
+    {
+      "id": "RejectDuplicateOpen",
+      "guard": {
+        "op": "in_set",
+        "elem": {"op": "var_ref", "name": "sessionState"},
+        "candidates": [
+          {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_rt"},
+          {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_depth"},
+          {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_vb"},
+          {"op": "enum_lit", "enum_name": "SessionState", "variant": "open"}
+        ]
+      },
+      "updates": []
+    },
+    {
+      "id": "RotateDescriptorPool",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "var_ref", "name": "sessionState"},
+            "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "open"}
+          },
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "pendingRetirements"},
+            "rhs": {"op": "const_ref", "name": "MaxPendingRetirements"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "pendingRetirements",
+          "value": {
+            "op": "add",
+            "lhs": {"op": "var_ref", "name": "pendingRetirements"},
+            "rhs": {"op": "int_lit", "value": 1}
+          }
+        },
+        {
+          "kind": "scalar",
+          "var": "descriptorPoolCount",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "descriptorPoolCount"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "DrainOneRetirement",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "gt",
+            "lhs": {"op": "var_ref", "name": "pendingRetirements"},
+            "rhs": {"op": "int_lit", "value": 0}
+          },
+          {"op": "gt", "lhs": {"op": "var_ref", "name": "descriptorPoolCount"}, "rhs": {"op": "int_lit", "value": 0}}
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "pendingRetirements",
+          "value": {
+            "op": "sub",
+            "lhs": {"op": "var_ref", "name": "pendingRetirements"},
+            "rhs": {"op": "int_lit", "value": 1}
+          }
+        },
+        {
+          "kind": "scalar",
+          "var": "descriptorPoolCount",
+          "value": {"op": "sub", "lhs": {"op": "var_ref", "name": "descriptorPoolCount"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "BeginClose",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "sessionState"},
+        "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "open"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closing"}
+        },
+        {"kind": "scalar", "var": "rtCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "depthCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "vertexBufferCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "descriptorPoolCount", "value": {"op": "var_ref", "name": "pendingRetirements"}}
+      ]
+    },
+    {
+      "id": "FinishClose",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "var_ref", "name": "sessionState"},
+            "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closing"}
+          },
+          {
+            "op": "eq",
+            "lhs": {"op": "var_ref", "name": "pendingRetirements"},
+            "rhs": {"op": "int_lit", "value": 0}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closed"}
+        },
+        {"kind": "scalar", "var": "rtCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "depthCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "vertexBufferCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "descriptorPoolCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "pendingRetirements", "value": {"op": "int_lit", "value": 0}}
+      ]
+    },
+    {
+      "id": "OnDeviceLost",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "not",
+            "expr": {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "sessionState"},
+              "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closed"}
+            }
+          },
+          {
+            "op": "not",
+            "expr": {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "sessionState"},
+              "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "device_lost"}
+            }
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "device_lost"}
+        }
+      ]
+    },
+    {
+      "id": "RecoverDeviceLost",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "sessionState"},
+        "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "device_lost"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "sessionState",
+          "value": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closed"}
+        },
+        {"kind": "scalar", "var": "rtCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "depthCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "vertexBufferCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "descriptorPoolCount", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "pendingRetirements", "value": {"op": "int_lit", "value": 0}}
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "ConservationAtClosed",
+      "expr": {
+        "op": "implies",
+        "lhs": {
+          "op": "eq",
+          "lhs": {"op": "var_ref", "name": "sessionState"},
+          "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closed"}
+        },
+        "rhs": {
+          "op": "and",
+          "items": [
+            {"op": "eq", "lhs": {"op": "var_ref", "name": "rtCount"}, "rhs": {"op": "int_lit", "value": 0}},
+            {"op": "eq", "lhs": {"op": "var_ref", "name": "depthCount"}, "rhs": {"op": "int_lit", "value": 0}},
+            {"op": "eq", "lhs": {"op": "var_ref", "name": "vertexBufferCount"}, "rhs": {"op": "int_lit", "value": 0}},
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "descriptorPoolCount"},
+              "rhs": {"op": "int_lit", "value": 0}
+            },
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "pendingRetirements"},
+              "rhs": {"op": "int_lit", "value": 0}
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ActiveSessionConservation",
+      "expr": {
+        "op": "implies",
+        "lhs": {
+          "op": "eq",
+          "lhs": {"op": "var_ref", "name": "sessionState"},
+          "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "open"}
+        },
+        "rhs": {
+          "op": "and",
+          "items": [
+            {"op": "eq", "lhs": {"op": "var_ref", "name": "rtCount"}, "rhs": {"op": "int_lit", "value": 1}},
+            {"op": "eq", "lhs": {"op": "var_ref", "name": "depthCount"}, "rhs": {"op": "int_lit", "value": 1}},
+            {"op": "eq", "lhs": {"op": "var_ref", "name": "vertexBufferCount"}, "rhs": {"op": "int_lit", "value": 1}},
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "descriptorPoolCount"},
+              "rhs": {
+                "op": "add",
+                "lhs": {"op": "int_lit", "value": 1},
+                "rhs": {"op": "var_ref", "name": "pendingRetirements"}
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ClosingDrainBound",
+      "expr": {
+        "op": "implies",
+        "lhs": {
+          "op": "eq",
+          "lhs": {"op": "var_ref", "name": "sessionState"},
+          "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closing"}
+        },
+        "rhs": {
+          "op": "and",
+          "items": [
+            {"op": "eq", "lhs": {"op": "var_ref", "name": "rtCount"}, "rhs": {"op": "int_lit", "value": 0}},
+            {"op": "eq", "lhs": {"op": "var_ref", "name": "depthCount"}, "rhs": {"op": "int_lit", "value": 0}},
+            {"op": "eq", "lhs": {"op": "var_ref", "name": "vertexBufferCount"}, "rhs": {"op": "int_lit", "value": 0}},
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "descriptorPoolCount"},
+              "rhs": {"op": "var_ref", "name": "pendingRetirements"}
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "liveness": {
+    "property_id": "CleanupEventuallyClosed",
+    "weak_fairness": [{"action_id": "DrainOneRetirement"}, {"action_id": "FinishClose"}, {"action_id": "RecoverDeviceLost"}],
+    "tla_module": "SessionResourceConservation.tla",
+    "tla_config": "SessionResourceConservation.cfg",
+    "description": "Closing and lost sessions eventually reach the closed state."
+  },
+  "inductive_invariants": [
+    {
+      "id": "SessionAccounting",
+      "expr": {
+        "op": "and",
+        "items": [
+          {
+            "op": "implies",
+            "lhs": {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "sessionState"},
+              "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closed"}
+            },
+            "rhs": {
+              "op": "and",
+              "items": [
+                {"op": "eq", "lhs": {"op": "var_ref", "name": "rtCount"}, "rhs": {"op": "int_lit", "value": 0}},
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "depthCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "vertexBufferCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "descriptorPoolCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "pendingRetirements"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                }
+              ]
+            }
+          },
+          {
+            "op": "implies",
+            "lhs": {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "sessionState"},
+              "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "open"}
+            },
+            "rhs": {
+              "op": "and",
+              "items": [
+                {"op": "eq", "lhs": {"op": "var_ref", "name": "rtCount"}, "rhs": {"op": "int_lit", "value": 1}},
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "depthCount"},
+                  "rhs": {"op": "int_lit", "value": 1}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "vertexBufferCount"},
+                  "rhs": {"op": "int_lit", "value": 1}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "descriptorPoolCount"},
+                  "rhs": {
+                    "op": "add",
+                    "lhs": {"op": "int_lit", "value": 1},
+                    "rhs": {"op": "var_ref", "name": "pendingRetirements"}
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "op": "implies",
+            "lhs": {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "sessionState"},
+              "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "closing"}
+            },
+            "rhs": {
+              "op": "and",
+              "items": [
+                {"op": "eq", "lhs": {"op": "var_ref", "name": "rtCount"}, "rhs": {"op": "int_lit", "value": 0}},
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "depthCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "vertexBufferCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "descriptorPoolCount"},
+                  "rhs": {"op": "var_ref", "name": "pendingRetirements"}
+                }
+              ]
+            }
+          },
+          {
+            "op": "implies",
+            "lhs": {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "sessionState"},
+              "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_rt"}
+            },
+            "rhs": {
+              "op": "and",
+              "items": [
+                {"op": "eq", "lhs": {"op": "var_ref", "name": "rtCount"}, "rhs": {"op": "int_lit", "value": 1}},
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "depthCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "vertexBufferCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "descriptorPoolCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "pendingRetirements"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                }
+              ]
+            }
+          },
+          {
+            "op": "implies",
+            "lhs": {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "sessionState"},
+              "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_depth"}
+            },
+            "rhs": {
+              "op": "and",
+              "items": [
+                {"op": "eq", "lhs": {"op": "var_ref", "name": "rtCount"}, "rhs": {"op": "int_lit", "value": 1}},
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "depthCount"},
+                  "rhs": {"op": "int_lit", "value": 1}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "vertexBufferCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "descriptorPoolCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "pendingRetirements"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                }
+              ]
+            }
+          },
+          {
+            "op": "implies",
+            "lhs": {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "sessionState"},
+              "rhs": {"op": "enum_lit", "enum_name": "SessionState", "variant": "alloc_vb"}
+            },
+            "rhs": {
+              "op": "and",
+              "items": [
+                {"op": "eq", "lhs": {"op": "var_ref", "name": "rtCount"}, "rhs": {"op": "int_lit", "value": 1}},
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "depthCount"},
+                  "rhs": {"op": "int_lit", "value": 1}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "vertexBufferCount"},
+                  "rhs": {"op": "int_lit", "value": 1}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "descriptorPoolCount"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                },
+                {
+                  "op": "eq",
+                  "lhs": {"op": "var_ref", "name": "pendingRetirements"},
+                  "rhs": {"op": "int_lit", "value": 0}
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "AsyncQueueTimeline_EarlyConsume",
+  "description": "Compute submits and signals ordered payloads. Graphics registers a wait for the next submitted value before consuming and completing it.",
+  "constants": {
+    "MaxTimeline": {"value": 3, "min_value": 2, "unbounded_symbolic": true},
+    "MaxInFlight": {"value": 2, "min_value": 1, "unbounded_symbolic": true}
+  },
+  "domains": {},
+  "enums": {},
+  "variables": [
+    {
+      "name": "computeSubmitted",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxTimeline"}}
+    },
+    {
+      "name": "computeSignaled",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxTimeline"}}
+    },
+    {
+      "name": "gfxWaitTarget",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxTimeline"}}
+    },
+    {
+      "name": "gfxCompleted",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxTimeline"}}
+    },
+    {"name": "consuming", "ty": {"kind": "bool"}}
+  ],
+  "init": [
+    {"kind": "int", "var": "computeSubmitted", "value": 0},
+    {"kind": "int", "var": "computeSignaled", "value": 0},
+    {"kind": "int", "var": "gfxWaitTarget", "value": 0},
+    {"kind": "int", "var": "gfxCompleted", "value": 0},
+    {"kind": "bool", "var": "consuming", "value": false}
+  ],
+  "actions": [
+    {
+      "id": "SubmitCompute",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "computeSubmitted"},
+            "rhs": {"op": "const_ref", "name": "MaxTimeline"}
+          },
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "computeSubmitted"},
+            "rhs": {
+              "op": "add",
+              "lhs": {"op": "var_ref", "name": "gfxCompleted"},
+              "rhs": {"op": "const_ref", "name": "MaxInFlight"}
+            }
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "computeSubmitted",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "computeSubmitted"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "SignalCompute",
+      "guard": {
+        "op": "lt",
+        "lhs": {"op": "var_ref", "name": "computeSignaled"},
+        "rhs": {"op": "var_ref", "name": "computeSubmitted"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "computeSignaled",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "computeSignaled"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "RegisterGraphicsWait",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "var_ref", "name": "gfxWaitTarget"},
+            "rhs": {"op": "var_ref", "name": "gfxCompleted"}
+          },
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "gfxCompleted"},
+            "rhs": {"op": "var_ref", "name": "computeSubmitted"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "gfxWaitTarget",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "gfxCompleted"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "ConsumeGraphics",
+      "guard": {
+        "op": "and",
+        "items": [
+          {"op": "not", "expr": {"op": "var_ref", "name": "consuming"}},
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "gfxCompleted"},
+            "rhs": {"op": "var_ref", "name": "gfxWaitTarget"}
+          }
+        ]
+      },
+      "updates": [{"kind": "scalar", "var": "consuming", "value": {"op": "bool_lit", "value": true}}]
+    },
+    {
+      "id": "CompleteGraphics",
+      "guard": {"op": "var_ref", "name": "consuming"},
+      "updates": [
+        {"kind": "scalar", "var": "gfxCompleted", "value": {"op": "var_ref", "name": "gfxWaitTarget"}},
+        {"kind": "scalar", "var": "consuming", "value": {"op": "bool_lit", "value": false}}
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "NoEarlyGraphicsConsume",
+      "expr": {
+        "op": "implies",
+        "lhs": {"op": "var_ref", "name": "consuming"},
+        "rhs": {
+          "op": "le",
+          "lhs": {"op": "var_ref", "name": "gfxWaitTarget"},
+          "rhs": {"op": "var_ref", "name": "computeSignaled"}
+        }
+      }
+    },
+    {
+      "id": "NoCircularOrUnsubmittedWait",
+      "expr": {
+        "op": "le",
+        "lhs": {"op": "var_ref", "name": "gfxWaitTarget"},
+        "rhs": {"op": "var_ref", "name": "computeSubmitted"}
+      }
+    },
+    {
+      "id": "MonotonicTimelineOrdering",
+      "expr": {
+        "op": "and",
+        "items": [
+          {
+            "op": "le",
+            "lhs": {"op": "var_ref", "name": "gfxCompleted"},
+            "rhs": {"op": "var_ref", "name": "computeSignaled"}
+          },
+          {
+            "op": "le",
+            "lhs": {"op": "var_ref", "name": "computeSignaled"},
+            "rhs": {"op": "var_ref", "name": "computeSubmitted"}
+          },
+          {
+            "op": "le",
+            "lhs": {"op": "var_ref", "name": "computeSubmitted"},
+            "rhs": {"op": "const_ref", "name": "MaxTimeline"}
+          },
+          {
+            "op": "le",
+            "lhs": {"op": "var_ref", "name": "computeSubmitted"},
+            "rhs": {
+              "op": "add",
+              "lhs": {"op": "var_ref", "name": "gfxCompleted"},
+              "rhs": {"op": "const_ref", "name": "MaxInFlight"}
+            }
+          },
+          {
+            "op": "le",
+            "lhs": {"op": "var_ref", "name": "gfxCompleted"},
+            "rhs": {"op": "var_ref", "name": "gfxWaitTarget"}
+          },
+          {
+            "op": "le",
+            "lhs": {"op": "var_ref", "name": "gfxWaitTarget"},
+            "rhs": {"op": "add", "lhs": {"op": "var_ref", "name": "gfxCompleted"}, "rhs": {"op": "int_lit", "value": 1}}
+          },
+          {
+            "op": "implies",
+            "lhs": {"op": "var_ref", "name": "consuming"},
+            "rhs": {
+              "op": "lt",
+              "lhs": {"op": "var_ref", "name": "gfxCompleted"},
+              "rhs": {"op": "var_ref", "name": "gfxWaitTarget"}
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "liveness": {
+    "property_id": "SubmittedEventuallyComplete",
+    "weak_fairness": [
+      {"action_id": "SignalCompute"},
+      {"action_id": "RegisterGraphicsWait"},
+      {"action_id": "ConsumeGraphics"},
+      {"action_id": "CompleteGraphics"}
+    ],
+    "tla_module": "AsyncQueueTimelineSemaphore.tla",
+    "tla_config": "AsyncQueueTimelineSemaphore.cfg",
+    "description": "All pending compute payloads eventually signal and complete in submission order on graphics."
+  }
+}

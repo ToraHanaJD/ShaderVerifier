@@ -1,0 +1,7 @@
+{
+  "device": "Example FP32 reference",
+  "compiler": "Offline GLES model",
+  "mediump_float": "fp32",
+  "lowp_float": "fp32",
+  "ftz_fp16": false
+}

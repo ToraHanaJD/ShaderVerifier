@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.1",
+  "contract_suite": "ue5_coord_and_uv",
+  "description": "UE static mesh raster interpolants in a canonical world frame.",
+  "abi_ref": "../abi/canonical_mrt.hlsli",
+  "ue_world_space": {
+    "handedness": "left_handed",
+    "up_axis": "+Z",
+    "forward_axis": "+X",
+    "right_axis": "+Y",
+    "unit": "cm",
+    "source_ref": "/Engine/Private/Common.ush"
+  },
+  "position_transform_ue_to_y_up_m": {
+    "permutation": [
+      0,
+      2,
+      1
+    ],
+    "swizzle": "xzy",
+    "determinant": -1,
+    "scale": 0.01,
+    "inverse_scale": 100.0,
+    "scope": "Transform world positions only. Directions use the permutation without scale. Leave SV_Position unchanged."
+  },
+  "triangle_winding": {
+    "ue": [
+      0,
+      1,
+      2
+    ],
+    "reflected_frame": [
+      0,
+      2,
+      1
+    ]
+  },
+  "tangent_frame": {
+    "world_w_factors": [
+      "uv_island_sign",
+      "instance_determinant_sign"
+    ],
+    "bitangent": "cross(N,T) * w_world",
+    "canonical_mrt_output_frame": "UE_LeftHanded_Z_Up",
+    "preconditions": [
+      "finite nondegenerate interpolated frame",
+      "constant sign across each triangle",
+      "nonzero final tangent-space normal"
+    ]
+  },
+  "uv_and_derivatives": {
+    "d3d12_uv_origin": "top_left",
+    "v_axis_direction": "downward (+V)",
+    "normal_map_green_channel": "Apply bFlipGreenChannel at asset build only. Do not flip cooked samples again.",
+    "raster_derivatives": "Implicit pixel quad derivatives for Sample and SampleBias.",
+    "required_raster_shader_profile": "ps_6_0"
+  }
+}

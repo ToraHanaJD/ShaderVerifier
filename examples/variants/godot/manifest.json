@@ -1,0 +1,14 @@
+{
+  "schema_version": "shader_dump.v1",
+  "engine": "godot",
+  "entries": [
+    {
+      "path": "color.frag",
+      "logical_name": "ColorPass",
+      "platform": "GLES3",
+      "stage": "ps",
+      "entry_point": "main",
+      "variant_tags": ["material=surface", "color_space=linear"]
+    }
+  ]
+}

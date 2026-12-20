@@ -1,0 +1,83 @@
+{
+  "schema_version": "domain_contract.v1",
+  "contract_set_id": "unity_builtin_uniforms",
+  "symbols": [
+    {
+      "name": "_ScreenParams.x",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "_ScreenParams.y",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "unity_DeltaTime.x",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "unity_DeltaTime.y",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "unity_DeltaTime.z",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "unity_DeltaTime.w",
+      "ty": "fp32",
+      "host_verified": false
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "finite__ScreenParams_x",
+      "expression": "isfinite(_ScreenParams.x) && _ScreenParams.x >= 1.0 && _ScreenParams.x <= 65536.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "finite__ScreenParams_y",
+      "expression": "isfinite(_ScreenParams.y) && _ScreenParams.y >= 1.0 && _ScreenParams.y <= 65536.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "finite_unity_DeltaTime_x",
+      "expression": "isfinite(unity_DeltaTime.x) && unity_DeltaTime.x >= 0.000001 && unity_DeltaTime.x <= 1000000.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "finite_unity_DeltaTime_y",
+      "expression": "isfinite(unity_DeltaTime.y) && unity_DeltaTime.y >= 0.000001 && unity_DeltaTime.y <= 1000000.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "finite_unity_DeltaTime_z",
+      "expression": "isfinite(unity_DeltaTime.z) && unity_DeltaTime.z >= 0.000001 && unity_DeltaTime.z <= 1000000.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "finite_unity_DeltaTime_w",
+      "expression": "isfinite(unity_DeltaTime.w) && unity_DeltaTime.w >= 0.000001 && unity_DeltaTime.w <= 1000000.0",
+      "host_verified": false
+    }
+  ],
+  "vacuity_guard": {
+    "required": true,
+    "canonical_witness": {
+      "_ScreenParams": [
+        1920,
+        1080
+      ],
+      "unity_DeltaTime": [
+        0.016,
+        62.5,
+        0.016,
+        62.5
+      ]
+    }
+  }
+}

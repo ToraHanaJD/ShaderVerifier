@@ -1,0 +1,30 @@
+[package]
+name = "shader-verifier"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+
+[[bin]]
+name = "shader-verifier"
+path = "src/main.rs"
+
+[dependencies]
+sv_engines.workspace = true
+sv_ir.workspace = true
+sv_smt.workspace = true
+sv_wgsl_frontend.workspace = true
+sv_spirv_frontend.workspace = true
+sv_dxil_frontend.workspace = true
+sv_dxbc_frontend.workspace = true
+sv_msl_frontend.workspace = true
+sv_gles_frontend.workspace = true
+sv_readback.workspace = true
+sv_passes.workspace = true
+sv_protocol.workspace = true
+clap.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true

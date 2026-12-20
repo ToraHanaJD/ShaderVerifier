@@ -1,0 +1,102 @@
+{
+  "schema_version": "barrier_contract.v1",
+  "contract_id": "butterfly_xor_perm",
+  "unit_match": "butterfly_*",
+  "local_size": [64, 1, 1],
+  "entry_permissions": [
+    {
+      "shared": "gsData",
+      "footprint": { "kind": "single", "index": "tid" },
+      "fraction": { "kind": "full" }
+    },
+    {
+      "shared": "gsData",
+      "footprint": { "kind": "single", "index": "tid + 64" },
+      "fraction": { "kind": "full" }
+    }
+  ],
+  "barriers": [
+    {
+      "anchor": {
+        "anchor_id": "bfly_write_to_xor_read",
+        "barrier_ordinal": 0,
+        "loop_depth": 0
+      },
+      "pre_permissions": [
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "tid" },
+          "fraction": { "kind": "full" }
+        },
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "tid + 64" },
+          "fraction": { "kind": "full" }
+        }
+      ],
+      "post_permissions": [
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "tid" },
+          "fraction": { "kind": "rational", "num": 1, "den": 2 }
+        },
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "tid ^ 1" },
+          "fraction": { "kind": "rational", "num": 1, "den": 2 }
+        },
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "tid + 64" },
+          "fraction": { "kind": "rational", "num": 1, "den": 2 }
+        },
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "(tid + 64) ^ 1" },
+          "fraction": { "kind": "rational", "num": 1, "den": 2 }
+        }
+      ]
+    },
+    {
+      "anchor": {
+        "anchor_id": "bfly_xor_read_to_write",
+        "barrier_ordinal": 1,
+        "loop_depth": 0
+      },
+      "pre_permissions": [
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "tid" },
+          "fraction": { "kind": "rational", "num": 1, "den": 2 }
+        },
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "tid ^ 1" },
+          "fraction": { "kind": "rational", "num": 1, "den": 2 }
+        },
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "tid + 64" },
+          "fraction": { "kind": "rational", "num": 1, "den": 2 }
+        },
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "(tid + 64) ^ 1" },
+          "fraction": { "kind": "rational", "num": 1, "den": 2 }
+        }
+      ],
+      "post_permissions": [
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "tid" },
+          "fraction": { "kind": "full" }
+        },
+        {
+          "shared": "gsData",
+          "footprint": { "kind": "single", "index": "tid + 64" },
+          "fraction": { "kind": "full" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "schema_version": "release_manifest.v1",
+  "version": "0.1.0",
+  "workspace_crates": 13,
+  "frontends": 6,
+  "engines": [
+    "generic",
+    "godot",
+    "threejs",
+    "ue",
+    "unity"
+  ],
+  "mcp_tools": [
+    "compare_engine_dumps",
+    "contract_template",
+    "list_engines",
+    "list_protocol_templates",
+    "shader_verifier_doctor",
+    "summarize_sarif",
+    "validate_contract",
+    "verify_engine_dump",
+    "verify_pipeline",
+    "verify_protocol",
+    "verify_variants",
+    "verify_wgsl"
+  ],
+  "control_suites": {
+    "sm66": {
+      "script": "examples/sm66/check.py",
+      "total_cases": 83,
+      "expected_buckets": {
+        "CONDITIONAL_PROVEN": 12,
+        "PASS": 13,
+        "UNKNOWN": 24,
+        "VIOLATION": 34
+      }
+    },
+    "frontier": {
+      "script": "examples/frontier/check.py",
+      "total_cases": 113,
+      "expected_verdicts": {
+        "CONDITIONAL_PROVEN": 31,
+        "PROVEN": 5,
+        "UNKNOWN": 9,
+        "VIOLATION": 68
+      }
+    }
+  },
+  "versioned_docs": [
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "ROADMAP.md",
+    "docs/ARCHITECTURE.md",
+    "docs/CLI_GUIDE.md",
+    "docs/QUICKSTART.md",
+    "engines/ue/README.md",
+    "tools/mcp/README.md"
+  ]
+}

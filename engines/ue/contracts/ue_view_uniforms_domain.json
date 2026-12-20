@@ -1,0 +1,149 @@
+{
+  "schema_version": "domain_contract.v1",
+  "contract_set_id": "ue5_view_uniforms",
+  "symbols": [
+    {
+      "name": "View_BufferSizeAndInvSize.x",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_BufferSizeAndInvSize.y",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_BufferSizeAndInvSize.z",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_BufferSizeAndInvSize.w",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_ViewSizeAndInvSize.x",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_ViewSizeAndInvSize.y",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_ViewSizeAndInvSize.z",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_ViewSizeAndInvSize.w",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_PreExposure",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_OneOverPreExposure",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_ResolutionFractionAndInv.x",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "View_ResolutionFractionAndInv.y",
+      "ty": "fp32",
+      "host_verified": false
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "positive_View_BufferSizeAndInvSize_x",
+      "expression": "isfinite(View_BufferSizeAndInvSize.x) && View_BufferSizeAndInvSize.x >= 1.0 && View_BufferSizeAndInvSize.x <= 65536.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_BufferSizeAndInvSize_y",
+      "expression": "isfinite(View_BufferSizeAndInvSize.y) && View_BufferSizeAndInvSize.y >= 1.0 && View_BufferSizeAndInvSize.y <= 65536.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_BufferSizeAndInvSize_z",
+      "expression": "isfinite(View_BufferSizeAndInvSize.z) && View_BufferSizeAndInvSize.z >= 0.00001 && View_BufferSizeAndInvSize.z <= 1.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_BufferSizeAndInvSize_w",
+      "expression": "isfinite(View_BufferSizeAndInvSize.w) && View_BufferSizeAndInvSize.w >= 0.00001 && View_BufferSizeAndInvSize.w <= 1.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_ViewSizeAndInvSize_x",
+      "expression": "isfinite(View_ViewSizeAndInvSize.x) && View_ViewSizeAndInvSize.x >= 1.0 && View_ViewSizeAndInvSize.x <= 65536.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_ViewSizeAndInvSize_y",
+      "expression": "isfinite(View_ViewSizeAndInvSize.y) && View_ViewSizeAndInvSize.y >= 1.0 && View_ViewSizeAndInvSize.y <= 65536.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_ViewSizeAndInvSize_z",
+      "expression": "isfinite(View_ViewSizeAndInvSize.z) && View_ViewSizeAndInvSize.z >= 0.00001 && View_ViewSizeAndInvSize.z <= 1.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_ViewSizeAndInvSize_w",
+      "expression": "isfinite(View_ViewSizeAndInvSize.w) && View_ViewSizeAndInvSize.w >= 0.00001 && View_ViewSizeAndInvSize.w <= 1.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_PreExposure",
+      "expression": "isfinite(View_PreExposure) && View_PreExposure >= 0.000000059604644775390625 && View_PreExposure <= 16777216.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_OneOverPreExposure",
+      "expression": "isfinite(View_OneOverPreExposure) && View_OneOverPreExposure >= 0.000000059604644775390625 && View_OneOverPreExposure <= 16777216.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_ResolutionFractionAndInv_x",
+      "expression": "isfinite(View_ResolutionFractionAndInv.x) && View_ResolutionFractionAndInv.x >= 0.01 && View_ResolutionFractionAndInv.x <= 8.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "positive_View_ResolutionFractionAndInv_y",
+      "expression": "isfinite(View_ResolutionFractionAndInv.y) && View_ResolutionFractionAndInv.y >= 0.125 && View_ResolutionFractionAndInv.y <= 100.0",
+      "host_verified": false
+    }
+  ],
+  "vacuity_guard": {
+    "required": true,
+    "canonical_witness": {
+      "View_BufferSizeAndInvSize": [
+        2048,
+        1024,
+        0.00048828125,
+        0.0009765625
+      ],
+      "View_ViewSizeAndInvSize": [
+        1024,
+        512,
+        0.0009765625,
+        0.001953125
+      ],
+      "View_PreExposure": 1,
+      "View_OneOverPreExposure": 1,
+      "View_ResolutionFractionAndInv.x": 1,
+      "View_ResolutionFractionAndInv.y": 1
+    }
+  }
+}

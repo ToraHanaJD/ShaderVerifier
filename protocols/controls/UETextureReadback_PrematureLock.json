@@ -1,0 +1,413 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "UETextureReadback_PrematureLock",
+  "description": "Map the staging allocation before a positive IsReady result.",
+  "constants": {
+    "Height": {"value": 3, "min_value": 2, "unbounded_symbolic": true},
+    "NumReadbacks": {"value": 2, "min_value": 1, "unbounded_symbolic": true}
+  },
+  "domains": {
+    "Readbacks": {"size": {"kind": "param", "name": "NumReadbacks"}, "symmetric_elements": true, "unbounded_symbolic": false}
+  },
+  "enums": {"Transfer": ["idle", "pending", "ready", "mapped", "unlocked"]},
+  "variables": [
+    {
+      "name": "state",
+      "ty": {"kind": "map", "domain": "Readbacks", "codomain": {"kind": "enum", "enum_name": "Transfer"}}
+    },
+    {"name": "copyReady", "ty": {"kind": "map", "domain": "Readbacks", "codomain": {"kind": "bool"}}},
+    {
+      "name": "rowPitch",
+      "ty": {
+        "kind": "map",
+        "domain": "Readbacks",
+        "codomain": {"kind": "bounded_int", "min": 0, "max": {"kind": "const", "value": 3}}
+      }
+    },
+    {
+      "name": "rowsCopied",
+      "ty": {
+        "kind": "map",
+        "domain": "Readbacks",
+        "codomain": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "Height"}}
+      }
+    },
+    {
+      "name": "usedStride",
+      "ty": {
+        "kind": "map",
+        "domain": "Readbacks",
+        "codomain": {"kind": "bounded_int", "min": 0, "max": {"kind": "const", "value": 3}}
+      }
+    }
+  ],
+  "init": [
+    {"kind": "map_const_enum", "var": "state", "variant": "idle"},
+    {"kind": "map_const_bool", "var": "copyReady", "value": false},
+    {"kind": "map_const_int", "var": "rowPitch", "value": 0},
+    {"kind": "map_const_int", "var": "rowsCopied", "value": 0},
+    {"kind": "map_const_int", "var": "usedStride", "value": 0}
+  ],
+  "actions": [
+    {
+      "id": "EnqueueCopy",
+      "params": [{"kind": "domain", "name": "s", "domain": "Readbacks"}],
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+        "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "idle"}
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "state",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "enum_lit", "enum_name": "Transfer", "variant": "pending"}
+        }
+      ]
+    },
+    {
+      "id": "IsReady",
+      "params": [{"kind": "domain", "name": "s", "domain": "Readbacks"}],
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+        "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "pending"}
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "copyReady",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "bool_lit", "value": true}
+        },
+        {
+          "kind": "map_point",
+          "var": "state",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "enum_lit", "enum_name": "Transfer", "variant": "ready"}
+        }
+      ]
+    },
+    {
+      "id": "LockTight",
+      "params": [{"kind": "domain", "name": "s", "domain": "Readbacks"}],
+      "guard": {
+        "op": "or",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "pending"}
+          },
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "ready"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "state",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "enum_lit", "enum_name": "Transfer", "variant": "mapped"}
+        },
+        {
+          "kind": "map_point",
+          "var": "rowPitch",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "int_lit", "value": 2}
+        }
+      ]
+    },
+    {
+      "id": "LockPadded",
+      "params": [{"kind": "domain", "name": "s", "domain": "Readbacks"}],
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+        "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "ready"}
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "state",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "enum_lit", "enum_name": "Transfer", "variant": "mapped"}
+        },
+        {
+          "kind": "map_point",
+          "var": "rowPitch",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "int_lit", "value": 3}
+        }
+      ]
+    },
+    {
+      "id": "CopyRow",
+      "params": [{"kind": "domain", "name": "s", "domain": "Readbacks"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "mapped"}
+          },
+          {
+            "op": "lt",
+            "lhs": {"op": "map_index", "map": "rowsCopied", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "const_ref", "name": "Height"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "rowsCopied",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {
+            "op": "add",
+            "lhs": {"op": "map_index", "map": "rowsCopied", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "int_lit", "value": 1}
+          }
+        },
+        {
+          "kind": "map_point",
+          "var": "usedStride",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {
+            "op": "ite",
+            "cond": {
+              "op": "eq",
+              "lhs": {"op": "map_index", "map": "rowsCopied", "index": {"op": "var_ref", "name": "s"}},
+              "rhs": {"op": "int_lit", "value": 0}
+            },
+            "then_expr": {"op": "int_lit", "value": 0},
+            "else_expr": {"op": "map_index", "map": "rowPitch", "index": {"op": "var_ref", "name": "s"}}
+          }
+        }
+      ]
+    },
+    {
+      "id": "Unlock",
+      "params": [{"kind": "domain", "name": "s", "domain": "Readbacks"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "mapped"}
+          },
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "rowsCopied", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "const_ref", "name": "Height"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "state",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "enum_lit", "enum_name": "Transfer", "variant": "unlocked"}
+        }
+      ]
+    },
+    {
+      "id": "Recycle",
+      "params": [{"kind": "domain", "name": "s", "domain": "Readbacks"}],
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+        "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "unlocked"}
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "state",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "enum_lit", "enum_name": "Transfer", "variant": "idle"}
+        },
+        {
+          "kind": "map_point",
+          "var": "rowPitch",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "int_lit", "value": 0}
+        },
+        {
+          "kind": "map_point",
+          "var": "copyReady",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "bool_lit", "value": false}
+        },
+        {
+          "kind": "map_point",
+          "var": "rowsCopied",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "int_lit", "value": 0}
+        },
+        {
+          "kind": "map_point",
+          "var": "usedStride",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "int_lit", "value": 0}
+        }
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "MapOnlyReadyCopies",
+      "expr": {
+        "op": "forall",
+        "var": "s",
+        "domain": {"kind": "named", "domain": "Readbacks"},
+        "body": {
+          "op": "implies",
+          "lhs": {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "mapped"}
+          },
+          "rhs": {"op": "map_index", "map": "copyReady", "index": {"op": "var_ref", "name": "s"}}
+        }
+      }
+    },
+    {
+      "id": "UseReturnedRowPitch",
+      "expr": {
+        "op": "forall",
+        "var": "s",
+        "domain": {"kind": "named", "domain": "Readbacks"},
+        "body": {
+          "op": "implies",
+          "lhs": {
+            "op": "gt",
+            "lhs": {"op": "map_index", "map": "rowsCopied", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "int_lit", "value": 1}
+          },
+          "rhs": {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "usedStride", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "map_index", "map": "rowPitch", "index": {"op": "var_ref", "name": "s"}}
+          }
+        }
+      }
+    },
+    {
+      "id": "UnlockAfterLastRow",
+      "expr": {
+        "op": "forall",
+        "var": "s",
+        "domain": {"kind": "named", "domain": "Readbacks"},
+        "body": {
+          "op": "implies",
+          "lhs": {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "unlocked"}
+          },
+          "rhs": {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "rowsCopied", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "const_ref", "name": "Height"}
+          }
+        }
+      }
+    },
+    {
+      "id": "PitchDescribesMapping",
+      "expr": {
+        "op": "forall",
+        "var": "s",
+        "domain": {"kind": "named", "domain": "Readbacks"},
+        "body": {
+          "op": "ite",
+          "cond": {
+            "op": "or",
+            "items": [
+              {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "mapped"}
+              },
+              {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "unlocked"}
+              }
+            ]
+          },
+          "then_expr": {
+            "op": "or",
+            "items": [
+              {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "rowPitch", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "int_lit", "value": 2}
+              },
+              {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "rowPitch", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "int_lit", "value": 3}
+              }
+            ]
+          },
+          "else_expr": {
+            "op": "and",
+            "items": [
+              {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "rowPitch", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "int_lit", "value": 0}
+              },
+              {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "rowsCopied", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "int_lit", "value": 0}
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "CopyFenceStatus",
+      "expr": {
+        "op": "forall",
+        "var": "s",
+        "domain": {"kind": "named", "domain": "Readbacks"},
+        "body": {
+          "op": "iff",
+          "lhs": {"op": "map_index", "map": "copyReady", "index": {"op": "var_ref", "name": "s"}},
+          "rhs": {
+            "op": "or",
+            "items": [
+              {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "ready"}
+              },
+              {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "mapped"}
+              },
+              {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "state", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "enum_lit", "enum_name": "Transfer", "variant": "unlocked"}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "symmetry": {"domain": "Readbacks", "group": "full_symmetric", "rationale": "Any idle readback object can be selected."}
+}

@@ -1,0 +1,303 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "RenderGraphAliasingBarrier",
+  "description": "A transient slot passes from a render target writer to an aliased shader reader after layout transition and memory synchronization.",
+  "constants": {
+    "NumSlots": {"value": 2, "min_value": 1, "unbounded_symbolic": true},
+    "MaxEpoch": {"value": 2, "min_value": 1, "unbounded_symbolic": true}
+  },
+  "domains": {"Slots": {"size": {"kind": "param", "name": "NumSlots"}, "symmetric_elements": true}},
+  "enums": {"Layout": ["free", "attachment", "dirty", "shaderRead"]},
+  "variables": [
+    {
+      "name": "layout",
+      "ty": {"kind": "map", "domain": "Slots", "codomain": {"kind": "enum", "enum_name": "Layout"}}
+    },
+    {
+      "name": "epoch",
+      "ty": {
+        "kind": "map",
+        "domain": "Slots",
+        "codomain": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxEpoch"}}
+      }
+    },
+    {"name": "writing", "ty": {"kind": "map", "domain": "Slots", "codomain": {"kind": "bool"}}},
+    {"name": "reading", "ty": {"kind": "map", "domain": "Slots", "codomain": {"kind": "bool"}}},
+    {"name": "barrierIssued", "ty": {"kind": "map", "domain": "Slots", "codomain": {"kind": "bool"}}}
+  ],
+  "init": [
+    {"kind": "map_const_enum", "var": "layout", "variant": "free"},
+    {"kind": "map_const_int", "var": "epoch", "value": 0},
+    {"kind": "map_const_bool", "var": "writing", "value": false},
+    {"kind": "map_const_bool", "var": "reading", "value": false},
+    {"kind": "map_const_bool", "var": "barrierIssued", "value": false}
+  ],
+  "actions": [
+    {
+      "id": "AllocateSlot",
+      "params": [{"kind": "domain", "name": "s", "domain": "Slots"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "layout", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Layout", "variant": "free"}
+          },
+          {
+            "op": "lt",
+            "lhs": {"op": "map_index", "map": "epoch", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "const_ref", "name": "MaxEpoch"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "layout",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "enum_lit", "enum_name": "Layout", "variant": "attachment"}
+        },
+        {
+          "kind": "map_point",
+          "var": "epoch",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {
+            "op": "add",
+            "lhs": {"op": "map_index", "map": "epoch", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "int_lit", "value": 1}
+          }
+        }
+      ]
+    },
+    {
+      "id": "BeginPass",
+      "params": [{"kind": "domain", "name": "s", "domain": "Slots"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "layout", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Layout", "variant": "attachment"}
+          },
+          {"op": "not", "expr": {"op": "map_index", "map": "writing", "index": {"op": "var_ref", "name": "s"}}}
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "writing",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "bool_lit", "value": true}
+        }
+      ]
+    },
+    {
+      "id": "CompletePass",
+      "params": [{"kind": "domain", "name": "s", "domain": "Slots"}],
+      "guard": {"op": "map_index", "map": "writing", "index": {"op": "var_ref", "name": "s"}},
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "writing",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "bool_lit", "value": false}
+        },
+        {
+          "kind": "map_point",
+          "var": "layout",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "enum_lit", "enum_name": "Layout", "variant": "dirty"}
+        },
+        {
+          "kind": "map_point",
+          "var": "barrierIssued",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "bool_lit", "value": false}
+        }
+      ]
+    },
+    {
+      "id": "TransitionLayout",
+      "params": [{"kind": "domain", "name": "s", "domain": "Slots"}],
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "map_index", "map": "layout", "index": {"op": "var_ref", "name": "s"}},
+        "rhs": {"op": "enum_lit", "enum_name": "Layout", "variant": "dirty"}
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "layout",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "enum_lit", "enum_name": "Layout", "variant": "shaderRead"}
+        }
+      ]
+    },
+    {
+      "id": "IssueAliasingBarrier",
+      "params": [{"kind": "domain", "name": "s", "domain": "Slots"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "layout", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Layout", "variant": "shaderRead"}
+          },
+          {
+            "op": "not",
+            "expr": {"op": "map_index", "map": "barrierIssued", "index": {"op": "var_ref", "name": "s"}}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "barrierIssued",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "bool_lit", "value": true}
+        }
+      ]
+    },
+    {
+      "id": "BeginAliasRead",
+      "params": [{"kind": "domain", "name": "s", "domain": "Slots"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "map_index", "map": "layout", "index": {"op": "var_ref", "name": "s"}},
+            "rhs": {"op": "enum_lit", "enum_name": "Layout", "variant": "shaderRead"}
+          },
+          {"op": "map_index", "map": "barrierIssued", "index": {"op": "var_ref", "name": "s"}},
+          {"op": "not", "expr": {"op": "map_index", "map": "writing", "index": {"op": "var_ref", "name": "s"}}},
+          {"op": "not", "expr": {"op": "map_index", "map": "reading", "index": {"op": "var_ref", "name": "s"}}}
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "reading",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "bool_lit", "value": true}
+        }
+      ]
+    },
+    {
+      "id": "ReleaseSlot",
+      "params": [{"kind": "domain", "name": "s", "domain": "Slots"}],
+      "guard": {"op": "map_index", "map": "reading", "index": {"op": "var_ref", "name": "s"}},
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "reading",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "bool_lit", "value": false}
+        },
+        {
+          "kind": "map_point",
+          "var": "layout",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "enum_lit", "enum_name": "Layout", "variant": "free"}
+        },
+        {
+          "kind": "map_point",
+          "var": "barrierIssued",
+          "index": {"op": "var_ref", "name": "s"},
+          "value": {"op": "bool_lit", "value": false}
+        }
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "NoConcurrentAliasedUse",
+      "expr": {
+        "op": "forall",
+        "var": "s",
+        "domain": {"kind": "named", "domain": "Slots"},
+        "body": {
+          "op": "not",
+          "expr": {
+            "op": "and",
+            "items": [
+              {"op": "map_index", "map": "writing", "index": {"op": "var_ref", "name": "s"}},
+              {"op": "map_index", "map": "reading", "index": {"op": "var_ref", "name": "s"}}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "AliasingBarrierBeforeReuse",
+      "expr": {
+        "op": "forall",
+        "var": "s",
+        "domain": {"kind": "named", "domain": "Slots"},
+        "body": {
+          "op": "implies",
+          "lhs": {"op": "map_index", "map": "reading", "index": {"op": "var_ref", "name": "s"}},
+          "rhs": {
+            "op": "and",
+            "items": [
+              {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "layout", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "enum_lit", "enum_name": "Layout", "variant": "shaderRead"}
+              },
+              {"op": "map_index", "map": "barrierIssued", "index": {"op": "var_ref", "name": "s"}}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "SlotLayoutConsistency",
+      "expr": {
+        "op": "forall",
+        "var": "s",
+        "domain": {"kind": "named", "domain": "Slots"},
+        "body": {
+          "op": "and",
+          "items": [
+            {
+              "op": "implies",
+              "lhs": {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "layout", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "enum_lit", "enum_name": "Layout", "variant": "free"}
+              },
+              "rhs": {"op": "not", "expr": {"op": "map_index", "map": "writing", "index": {"op": "var_ref", "name": "s"}}}
+            },
+            {
+              "op": "implies",
+              "lhs": {"op": "map_index", "map": "barrierIssued", "index": {"op": "var_ref", "name": "s"}},
+              "rhs": {
+                "op": "eq",
+                "lhs": {"op": "map_index", "map": "layout", "index": {"op": "var_ref", "name": "s"}},
+                "rhs": {"op": "enum_lit", "enum_name": "Layout", "variant": "shaderRead"}
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "liveness": {
+    "property_id": "EventuallyFree",
+    "weak_fairness": [
+      {"action_id": "BeginPass", "quantified_domain": "Slots"},
+      {"action_id": "CompletePass", "quantified_domain": "Slots"},
+      {"action_id": "TransitionLayout", "quantified_domain": "Slots"},
+      {"action_id": "IssueAliasingBarrier", "quantified_domain": "Slots"},
+      {"action_id": "BeginAliasRead", "quantified_domain": "Slots"},
+      {"action_id": "ReleaseSlot", "quantified_domain": "Slots"}
+    ],
+    "tla_module": "RenderGraphAliasingBarrier.tla",
+    "tla_config": "RenderGraphAliasingBarrier.cfg",
+    "description": "Each allocated slot completes its write, transitions, issues a barrier and releases its aliased read."
+  }
+}

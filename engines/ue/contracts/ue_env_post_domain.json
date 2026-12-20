@@ -1,0 +1,583 @@
+{
+  "schema_version": "3.0",
+  "contract_suite": "ue_env_post_domain",
+  "description": "UE 5.x environment lighting, ACES tone mapping, area lights, sky and height fog. World units are centimeters in a Z-up frame.",
+  "abi_ref": "../abi/canonical_env_post.hlsli",
+  "abi_version_hex": "0x53564531",
+  "coordinate_and_unit_contracts": {
+    "ue_world_frame": "left_handed_z_up_cm",
+    "swap_yz_matrix": "P(x, y, z) = (x, z, y), P^2 = I, det(P) = -1",
+    "arealight_unit_mapping": {
+      "position_cm_to_m": "p_meters = (p_UE * 0.01).xzy",
+      "length_cm_to_m": "L_meters = L_UE * 0.01",
+      "dist_bias_sqr_cm2_to_m2": "DistBiasSqr_meters = DistBiasSqr_UE * 1e-4",
+      "inverse_square_falloff_m2_to_cm2": "Falloff_UE_cm2 = Falloff_m2 * 1e-4",
+      "rect_solid_angle_scale_invariant": true,
+      "zero_area_point_light_forbidden": true
+    },
+    "heightfog_entry_mapping": {
+      "ue_get_exponential_height_fog": "HeightFogCommon.ush:213 takes UE Z-up cm (CameraToReceiver.z is vertical delta)",
+      "bare_z_comparison_forbidden": true
+    },
+    "sky_atmosphere_unit_mapping": {
+      "planet_unit": "kilometers (BottomRadiusKm=6360, TopRadiusKm=6460)",
+      "ue_world_to_km": "CM_TO_SKY_UNIT = 1e-5"
+    },
+    "tonemap_color_space_contract": {
+      "film_tonemap_entry_gamut": "ACEScg_AP1_linear",
+      "film_tonemap_exit_gamut": "ACEScg_AP1_linear",
+      "double_gamut_conversion_forbidden": true,
+      "double_srgb_oetf_forbidden": true
+    }
+  },
+  "raw_buffer_abi_layout": {
+    "srv_binding": {
+      "class": "SRV",
+      "shape": "RawBuffer",
+      "space": 0,
+      "slot": 0,
+      "stride_bytes": 192
+    },
+    "uav_binding": {
+      "class": "UAV",
+      "shape": "RawBuffer",
+      "space": 0,
+      "slot": 0,
+      "stride_bytes": 64
+    },
+    "optional_lut_bindings": {
+      "ibl_preintegrated_gf": {
+        "ue_t1": {
+          "shape": "Texture2D",
+          "width": 128,
+          "height": 128,
+          "mip_levels": 1,
+          "format": "R32G32B32A32_FLOAT"
+        },
+        "sampler_s0": {
+          "filter": "linear",
+          "address": "clamp"
+        }
+      },
+      "rect_ltc_64x64": {
+        "t1_mat": {
+          "shape": "Texture2D",
+          "width": 64,
+          "height": 64,
+          "mip_levels": 1,
+          "format": "R32G32B32A32_FLOAT"
+        },
+        "t2_amp": {
+          "shape": "Texture2D",
+          "width": 64,
+          "height": 64,
+          "mip_levels": 1,
+          "format": "R32G32B32A32_FLOAT"
+        },
+        "samplers": [
+          "s0:linear:clamp",
+          "s1:linear:clamp"
+        ]
+      },
+      "sky_atmosphere_luts": {
+        "t1_transmittance": {
+          "shape": "Texture2D",
+          "width": 256,
+          "height": 64,
+          "mip_levels": 1,
+          "format": "R32G32B32A32_FLOAT"
+        },
+        "t2_aerial_perspective": {
+          "shape": "Texture3D",
+          "width": 16,
+          "height": 16,
+          "depth": 16,
+          "format": "R32G32B32A32_FLOAT"
+        },
+        "samplers": [
+          "s0:linear:clamp",
+          "s1:linear:clamp"
+        ]
+      }
+    },
+    "input_fields": [
+      {
+        "name": "N",
+        "type": "float3",
+        "byte_offset": 0
+      },
+      {
+        "name": "Roughness",
+        "type": "float",
+        "byte_offset": 12
+      },
+      {
+        "name": "V",
+        "type": "float3",
+        "byte_offset": 16
+      },
+      {
+        "name": "NoV_or_CosTheta",
+        "type": "float",
+        "byte_offset": 28
+      },
+      {
+        "name": "PrimaryColor",
+        "type": "float3",
+        "byte_offset": 32
+      },
+      {
+        "name": "ParamA",
+        "type": "float",
+        "byte_offset": 44
+      },
+      {
+        "name": "SecondaryColor",
+        "type": "float3",
+        "byte_offset": 48
+      },
+      {
+        "name": "ParamB",
+        "type": "float",
+        "byte_offset": 60
+      },
+      {
+        "name": "TertiaryColor",
+        "type": "float3",
+        "byte_offset": 64
+      },
+      {
+        "name": "ParamC",
+        "type": "float",
+        "byte_offset": 76
+      },
+      {
+        "name": "Pos0",
+        "type": "float3",
+        "byte_offset": 80
+      },
+      {
+        "name": "ParamD",
+        "type": "float",
+        "byte_offset": 92
+      },
+      {
+        "name": "Pos1_or_AxisX",
+        "type": "float3",
+        "byte_offset": 96
+      },
+      {
+        "name": "ParamE",
+        "type": "float",
+        "byte_offset": 108
+      },
+      {
+        "name": "AxisY_or_LightDir",
+        "type": "float3",
+        "byte_offset": 112
+      },
+      {
+        "name": "ParamF",
+        "type": "float",
+        "byte_offset": 124
+      },
+      {
+        "name": "AxisZ_or_AbsExt",
+        "type": "float3",
+        "byte_offset": 128
+      },
+      {
+        "name": "ParamG",
+        "type": "float",
+        "byte_offset": 140
+      },
+      {
+        "name": "ExtraVec",
+        "type": "float3",
+        "byte_offset": 144
+      },
+      {
+        "name": "ParamH",
+        "type": "float",
+        "byte_offset": 156
+      },
+      {
+        "name": "UV_and_Extra",
+        "type": "float4",
+        "byte_offset": 160
+      },
+      {
+        "name": "OneOverExposure",
+        "type": "float",
+        "byte_offset": 176
+      },
+      {
+        "name": "AuxScalar",
+        "type": "float",
+        "byte_offset": 180
+      },
+      {
+        "name": "ModeSwitch",
+        "type": "uint",
+        "byte_offset": 184
+      },
+      {
+        "name": "Flags",
+        "type": "uint",
+        "byte_offset": 188
+      }
+    ],
+    "output_fields": [
+      {
+        "name": "OutPrimary",
+        "type": "float3",
+        "byte_offset": 0
+      },
+      {
+        "name": "OutScalar0",
+        "type": "float",
+        "byte_offset": 12
+      },
+      {
+        "name": "OutSecondary",
+        "type": "float3",
+        "byte_offset": 16
+      },
+      {
+        "name": "OutScalar1",
+        "type": "float",
+        "byte_offset": 28
+      },
+      {
+        "name": "OutTertiary",
+        "type": "float3",
+        "byte_offset": 32
+      },
+      {
+        "name": "OutScalar2",
+        "type": "float",
+        "byte_offset": 44
+      },
+      {
+        "name": "OutAux",
+        "type": "float3",
+        "byte_offset": 48
+      },
+      {
+        "name": "AbiVersion",
+        "type": "uint",
+        "byte_offset": 60
+      }
+    ]
+  },
+  "input_domains": [
+    {
+      "id": "env_post_finite_all_floats",
+      "kind": "finite",
+      "symbols": [
+        "N.x",
+        "N.y",
+        "N.z",
+        "Roughness",
+        "V.x",
+        "V.y",
+        "V.z",
+        "NoV_or_CosTheta",
+        "PrimaryColor.x",
+        "PrimaryColor.y",
+        "PrimaryColor.z",
+        "ParamA",
+        "SecondaryColor.x",
+        "SecondaryColor.y",
+        "SecondaryColor.z",
+        "ParamB",
+        "TertiaryColor.x",
+        "TertiaryColor.y",
+        "TertiaryColor.z",
+        "ParamC",
+        "Pos0.x",
+        "Pos0.y",
+        "Pos0.z",
+        "ParamD",
+        "Pos1_or_AxisX.x",
+        "Pos1_or_AxisX.y",
+        "Pos1_or_AxisX.z",
+        "ParamE",
+        "AxisY_or_LightDir.x",
+        "AxisY_or_LightDir.y",
+        "AxisY_or_LightDir.z",
+        "ParamF",
+        "AxisZ_or_AbsExt.x",
+        "AxisZ_or_AbsExt.y",
+        "AxisZ_or_AbsExt.z",
+        "ParamG",
+        "ExtraVec.x",
+        "ExtraVec.y",
+        "ExtraVec.z",
+        "ParamH",
+        "UV_and_Extra.x",
+        "UV_and_Extra.y",
+        "UV_and_Extra.z",
+        "UV_and_Extra.w",
+        "OneOverExposure",
+        "AuxScalar"
+      ],
+      "host_verified": false
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "env_post_discrete_mode_flags",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "*"
+      ],
+      "expression": "ModeSwitch <= 15 && Flags <= 255",
+      "description": "Bounded discrete control words."
+    },
+    {
+      "contract_id": "env_post_ibl_env_brdf_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p01_ibl_env_brdf_approx_ec0",
+        "p02_ibl_env_brdf_approx_ec1",
+        "p03_ibl_preintegrated_gf_lut"
+      ],
+      "expression": "Roughness >= 0.02 && Roughness <= 1.0 && NoV_or_CosTheta >= 0.0 && NoV_or_CosTheta <= 1.0 && PrimaryColor.x >= 0.0 && PrimaryColor.x <= 1.0 && PrimaryColor.y >= 0.0 && PrimaryColor.y <= 1.0 && PrimaryColor.z >= 0.0 && PrimaryColor.z <= 1.0",
+      "description": "IBL EnvBRDF physical domain including SpecularColor.g < 0.02 (down to 0.0) for F90=saturate(50*g) testing."
+    },
+    {
+      "contract_id": "env_post_ibl_mip_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p04_ibl_reflection_capture_mip"
+      ],
+      "expression": "Roughness >= 0.0005 && Roughness <= 1.0 && ParamA >= 4.0 && ParamA <= 11.0 && ParamB >= 0.0 && ParamB <= 10.0",
+      "description": "ReflectionCapture mip-roughness domain covering Roughness in [0.0005, 1.0] across the max(r, 0.001) clamp and CubemapMaxMip in [4, 11]."
+    },
+    {
+      "contract_id": "env_post_tonemap_ap1_film_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p05_tonemap_aces_film_ap1",
+        "p06_tonemap_aces_u4",
+        "p07_tonemap_ue_rrt_odt_filmic"
+      ],
+      "expression": "PrimaryColor.x >= 0.0001 && PrimaryColor.x <= 64.0 && PrimaryColor.y >= 0.0001 && PrimaryColor.y <= 64.0 && PrimaryColor.z >= 0.0001 && PrimaryColor.z <= 64.0 && ParamA >= 0.5 && ParamA <= 1.2 && ParamB >= 0.2 && ParamB <= 0.9 && ParamC >= 0.1 && ParamC <= 0.6 && ParamD >= 0.0 && ParamD <= 0.05 && ParamE >= 0.0 && ParamE <= 0.06",
+      "description": "AP1 linear FilmToneMap domain spanning default ACES (0.91/0.53/0.23/0/0.035), non-default presets, and Toe > 0.8 straight-anchor branch."
+    },
+    {
+      "contract_id": "env_post_tonemap_color_matrix_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p08_tonemap_color_matrices_cat"
+      ],
+      "expression": "PrimaryColor.x >= 0.0 && PrimaryColor.x <= 16.0 && PrimaryColor.y >= 0.0 && PrimaryColor.y <= 16.0 && PrimaryColor.z >= 0.0 && PrimaryColor.z <= 16.0",
+      "description": "Linear color gamut matrix and Bradford D65<->D60 CAT input domain."
+    },
+    {
+      "contract_id": "env_post_tonemap_transfer_sdr_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p09_tonemap_transfer_sdr"
+      ],
+      "expression": "PrimaryColor.x >= 0.0001 && PrimaryColor.x <= 1.0 && PrimaryColor.y >= 0.0001 && PrimaryColor.y <= 1.0 && PrimaryColor.z >= 0.0001 && PrimaryColor.z <= 1.0 && SecondaryColor.x >= 0.0 && SecondaryColor.x <= 1.0 && SecondaryColor.y >= 0.0 && SecondaryColor.y <= 1.0 && SecondaryColor.z >= 0.0 && SecondaryColor.z <= 1.0",
+      "description": "SDR transfer curve domain (LinearToSrgb, sRGBToLinear, LogToLin, LinToLog)."
+    },
+    {
+      "contract_id": "env_post_tonemap_transfer_hdr_pq_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p10_tonemap_transfer_hdr_pq"
+      ],
+      "expression": "PrimaryColor.x >= 0.001 && PrimaryColor.x <= 10000.0 && PrimaryColor.y >= 0.001 && PrimaryColor.y <= 10000.0 && PrimaryColor.z >= 0.001 && PrimaryColor.z <= 10000.0 && SecondaryColor.x >= 0.01 && SecondaryColor.x <= 1.0 && SecondaryColor.y >= 0.01 && SecondaryColor.y <= 1.0 && SecondaryColor.z >= 0.01 && SecondaryColor.z <= 1.0",
+      "description": "HDR SMPTE ST 2084 (PQ) transfer domain: linear nits in [0.001, 10000] and PQ code in [0.01, 1.0]."
+    },
+    {
+      "contract_id": "env_post_arealight_surface_frame",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p11_arealight_sphere_context",
+        "p12_arealight_tube_context",
+        "p13_arealight_energy_spec",
+        "p14_arealight_rect_diffuse",
+        "p15_arealight_rect_specular_ltc"
+      ],
+      "expression": "(N.x*N.x + N.y*N.y + N.z*N.z) >= 0.9999 && (N.x*N.x + N.y*N.y + N.z*N.z) <= 1.0001 && (V.x*V.x + V.y*V.y + V.z*V.z) >= 0.9999 && (V.x*V.x + V.y*V.y + V.z*V.z) <= 1.0001 && (N.x*V.x + N.y*V.y + N.z*V.z) >= 0.05 && Roughness >= 0.04 && Roughness <= 1.0",
+      "description": "Unit N and V in front hemisphere for AreaLight tests."
+    },
+    {
+      "contract_id": "env_post_arealight_sphere_nonzero_area",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p11_arealight_sphere_context"
+      ],
+      "expression": "ParamA == 0.0 && ParamB >= 2.0 && ParamB <= 150.0 && ParamC >= 0.0 && ParamC <= 150.0 && ParamD >= 1.0 && ParamD <= 100.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) >= 40000.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) <= 4000000.0",
+      "description": "Strict Sphere AreaLight domain in UE cm: Radius > 0 (forbids zero-area point light), Length == 0, non-overlapping distance."
+    },
+    {
+      "contract_id": "env_post_arealight_tube_nonzero_area",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p12_arealight_tube_context"
+      ],
+      "expression": "ParamA >= 10.0 && ParamA <= 400.0 && ParamB >= 2.0 && ParamB <= 100.0 && ParamC >= 0.0 && ParamC <= 100.0 && ParamD >= 1.0 && ParamD <= 100.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) >= 40000.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) <= 4000000.0 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) >= 40000.0 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) <= 4000000.0 && ((Pos1_or_AxisX.x-Pos0.x)*(Pos1_or_AxisX.x-Pos0.x) + (Pos1_or_AxisX.y-Pos0.y)*(Pos1_or_AxisX.y-Pos0.y) + (Pos1_or_AxisX.z-Pos0.z)*(Pos1_or_AxisX.z-Pos0.z)) >= (ParamA*ParamA - 1.0) && ((Pos1_or_AxisX.x-Pos0.x)*(Pos1_or_AxisX.x-Pos0.x) + (Pos1_or_AxisX.y-Pos0.y)*(Pos1_or_AxisX.y-Pos0.y) + (Pos1_or_AxisX.z-Pos0.z)*(Pos1_or_AxisX.z-Pos0.z)) <= (ParamA*ParamA + 1.0)",
+      "description": "Strict Tube/Capsule AreaLight domain in UE cm: Radius > 0 AND Length > 0 with |Pos1 - Pos0| == Length."
+    },
+    {
+      "contract_id": "env_post_arealight_energy_spec_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p13_arealight_energy_spec"
+      ],
+      "expression": "(AxisY_or_LightDir.x*AxisY_or_LightDir.x + AxisY_or_LightDir.y*AxisY_or_LightDir.y + AxisY_or_LightDir.z*AxisY_or_LightDir.z) >= 0.9999 && (AxisY_or_LightDir.x*AxisY_or_LightDir.x + AxisY_or_LightDir.y*AxisY_or_LightDir.y + AxisY_or_LightDir.z*AxisY_or_LightDir.z) <= 1.0001 && (N.x*AxisY_or_LightDir.x + N.y*AxisY_or_LightDir.y + N.z*AxisY_or_LightDir.z) >= 0.05 && (V.x*AxisY_or_LightDir.x + V.y*AxisY_or_LightDir.y + V.z*AxisY_or_LightDir.z) > -0.95 && PrimaryColor.x >= 0.02 && PrimaryColor.x <= 1.0 && PrimaryColor.y >= 0.02 && PrimaryColor.y <= 1.0 && PrimaryColor.z >= 0.02 && PrimaryColor.z <= 1.0 && ParamB >= 0.01 && ParamB <= 0.7 && ParamC >= 0.0 && ParamC <= 0.5 && ParamA >= -0.5 && ParamA <= 1.0",
+      "description": "AreaLight EnergyNormalization + SphereMaxNoH + SpecularGGX domain (ParamB=SphereSinAlpha > 0, ParamC=SphereSinAlphaSoft >= 0, ParamA=LineCosSubtended)."
+    },
+    {
+      "contract_id": "env_post_arealight_rect_nonzero_area",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p14_arealight_rect_diffuse",
+        "p15_arealight_rect_specular_ltc"
+      ],
+      "expression": "ParamA >= 5.0 && ParamA <= 300.0 && ParamB >= 5.0 && ParamB <= 300.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) >= 40000.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) <= 4000000.0 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) >= 0.9999 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) <= 1.0001 && (AxisY_or_LightDir.x*AxisY_or_LightDir.x + AxisY_or_LightDir.y*AxisY_or_LightDir.y + AxisY_or_LightDir.z*AxisY_or_LightDir.z) >= 0.9999 && (AxisY_or_LightDir.x*AxisY_or_LightDir.x + AxisY_or_LightDir.y*AxisY_or_LightDir.y + AxisY_or_LightDir.z*AxisY_or_LightDir.z) <= 1.0001 && (AxisZ_or_AbsExt.x*AxisZ_or_AbsExt.x + AxisZ_or_AbsExt.y*AxisZ_or_AbsExt.y + AxisZ_or_AbsExt.z*AxisZ_or_AbsExt.z) >= 0.9999 && (AxisZ_or_AbsExt.x*AxisZ_or_AbsExt.x + AxisZ_or_AbsExt.y*AxisZ_or_AbsExt.y + AxisZ_or_AbsExt.z*AxisZ_or_AbsExt.z) <= 1.0001 && PrimaryColor.x >= 0.0 && PrimaryColor.x <= 1.0 && PrimaryColor.y >= 0.0 && PrimaryColor.y <= 1.0 && PrimaryColor.z >= 0.0 && PrimaryColor.z <= 1.0 && TertiaryColor.x >= 0.0 && TertiaryColor.x <= 10.0 && TertiaryColor.y >= 0.0 && TertiaryColor.y <= 10.0 && TertiaryColor.z >= 0.0 && TertiaryColor.z <= 10.0 && (Pos0.x*N.x + Pos0.y*N.y + Pos0.z*N.z) >= 20.0 && (Pos0.x*AxisZ_or_AbsExt.x + Pos0.y*AxisZ_or_AbsExt.y + Pos0.z*AxisZ_or_AbsExt.z) >= 20.0",
+      "description": "Strict RectLight non-zero extent domain (Extent.x >= 5 cm, Extent.y >= 5 cm) with orthonormal light basis."
+    },
+    {
+      "contract_id": "env_post_fog_line_integral_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p16_fog_line_integral_shared"
+      ],
+      "expression": "ParamB >= 0.00001 && ParamB <= 0.05 && Pos1_or_AxisX.z >= -50000.0 && Pos1_or_AxisX.z <= 50000.0 && AuxScalar >= 0.0 && AuxScalar <= 1.0",
+      "description": "CalculateLineIntegralShared domain spanning abs(Falloff) across FLT_EPSILON2=0.01 Taylor branch boundary and -127 clamp."
+    },
+    {
+      "contract_id": "env_post_fog_exponential_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p17_fog_exponential_height_fog"
+      ],
+      "expression": "ParamA >= 0.0 && ParamA <= 0.05 && ParamB >= 0.00001 && ParamB <= 0.02 && ParamC >= -10000.0 && ParamC <= 10000.0 && ParamD >= 0.0 && ParamD <= 100000.0 && ParamE >= 0.0 && ParamE <= 5000.0 && ParamF >= 0.0 && ParamF <= 5000.0 && ParamG >= 0.0 && ParamG <= 1.0 && ParamH >= 0.0 && ParamH <= 500000.0 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) >= 2500.0 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) <= 2500000000.0 && (AxisY_or_LightDir.x*AxisY_or_LightDir.x + AxisY_or_LightDir.y*AxisY_or_LightDir.y + AxisY_or_LightDir.z*AxisY_or_LightDir.z) >= 0.9999 && (AxisY_or_LightDir.x*AxisY_or_LightDir.x + AxisY_or_LightDir.y*AxisY_or_LightDir.y + AxisY_or_LightDir.z*AxisY_or_LightDir.z) <= 1.0001 && PrimaryColor.x >= 0.0 && PrimaryColor.x <= 2.0 && PrimaryColor.y >= 0.0 && PrimaryColor.y <= 2.0 && PrimaryColor.z >= 0.0 && PrimaryColor.z <= 2.0 && SecondaryColor.x >= 0.0 && SecondaryColor.x <= 2.0 && SecondaryColor.y >= 0.0 && SecondaryColor.y <= 2.0 && SecondaryColor.z >= 0.0 && SecondaryColor.z <= 2.0 && ExtraVec.x >= 0.0 && ExtraVec.x <= 0.05 && ExtraVec.y >= 0.00001 && ExtraVec.y <= 0.02 && UV_and_Extra.z >= 1.0 && UV_and_Extra.z <= 16.0 && UV_and_Extra.w >= 0.0 && UV_and_Extra.w <= 10000.0",
+      "description": "Full Exponential HeightFog domain in UE centimeters including DirInscatterStartDist == 0 boundary."
+    },
+    {
+      "contract_id": "env_post_sky_phase_and_ray_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p18_sky_phase_and_ray"
+      ],
+      "expression": "NoV_or_CosTheta >= -1.0 && NoV_or_CosTheta <= 1.0 && ParamC >= -0.9 && ParamC <= 0.9 && ParamA >= 6300.0 && ParamA <= 6400.0 && ParamB >= 6420.0 && ParamB <= 6520.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) >= 40450000.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) <= 41800000.0 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) >= 0.9999 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) <= 1.0001",
+      "description": "SkyAtmosphere Rayleigh/Mie phase functions and RayIntersectSphere domain (planet radii in km, including exact horizon dot(oc, dir)==0)."
+    },
+    {
+      "contract_id": "env_post_sky_medium_and_uv_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p19_sky_medium_and_uv"
+      ],
+      "expression": "ParamA == 6360.0 && ParamB == 6460.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) >= 40450000.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) <= 41700000.0 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) >= 0.9999 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) <= 1.0001 && UV_and_Extra.x >= 0.01 && UV_and_Extra.x <= 0.99 && UV_and_Extra.y >= 0.01 && UV_and_Extra.y <= 0.99 && PrimaryColor.x >= 0.0 && PrimaryColor.x <= 0.1 && PrimaryColor.y >= 0.0 && PrimaryColor.y <= 0.1 && PrimaryColor.z >= 0.0 && PrimaryColor.z <= 0.1 && SecondaryColor.x >= 0.0 && SecondaryColor.x <= 0.1 && SecondaryColor.y >= 0.0 && SecondaryColor.y <= 0.1 && SecondaryColor.z >= 0.0 && SecondaryColor.z <= 0.1 && TertiaryColor.x >= 0.0 && TertiaryColor.x <= 0.1 && TertiaryColor.y >= 0.0 && TertiaryColor.y <= 0.1 && TertiaryColor.z >= 0.0 && TertiaryColor.z <= 0.1 && AxisY_or_LightDir.x >= 0.0 && AxisY_or_LightDir.x <= 0.2 && AxisY_or_LightDir.y >= 0.0 && AxisY_or_LightDir.y <= 0.2 && AxisY_or_LightDir.z >= 0.0 && AxisY_or_LightDir.z <= 0.2 && AxisZ_or_AbsExt.x >= 0.0 && AxisZ_or_AbsExt.x <= 0.05 && AxisZ_or_AbsExt.y >= 0.0 && AxisZ_or_AbsExt.y <= 0.05 && AxisZ_or_AbsExt.z >= 0.0 && AxisZ_or_AbsExt.z <= 0.05 && ParamD >= -0.5 && ParamD <= -0.01 && ParamE >= -1.0 && ParamE <= -0.1 && ParamF >= 10.0 && ParamF <= 40.0 && ExtraVec.x == 192.0 && ExtraVec.y == 108.0",
+      "description": "SkyAtmosphere optical density medium and height-zenith LUT UV parameterization domain."
+    },
+    {
+      "contract_id": "env_post_sky_luts_domain",
+      "source": "binding",
+      "host_verified": false,
+      "applicable_variants": [
+        "p20_sky_atmosphere_luts"
+      ],
+      "expression": "ParamA == 6360.0 && ParamB == 6460.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) >= 40450000.0 && (Pos0.x*Pos0.x + Pos0.y*Pos0.y + Pos0.z*Pos0.z) <= 41700000.0 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) >= 0.9999 && (Pos1_or_AxisX.x*Pos1_or_AxisX.x + Pos1_or_AxisX.y*Pos1_or_AxisX.y + Pos1_or_AxisX.z*Pos1_or_AxisX.z) <= 1.0001 && UV_and_Extra.x >= 0.05 && UV_and_Extra.x <= 0.95 && UV_and_Extra.y >= 0.05 && UV_and_Extra.y <= 0.95 && UV_and_Extra.z >= 0.0 && UV_and_Extra.z <= 1.0 && UV_and_Extra.w >= 1.0 && UV_and_Extra.w <= 8.0 && ExtraVec.z == 16.0 && OneOverExposure >= 0.25 && OneOverExposure <= 4.0",
+      "description": "SkyAtmosphere Transmittance 2D LUT + AerialPerspective 3D LUT domain."
+    }
+  ],
+  "vacuity_guard": {
+    "canonical_witness": {
+      "N": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "Roughness": 0.4,
+      "V": [
+        0.0,
+        0.6,
+        0.8
+      ],
+      "NoV_or_CosTheta": 0.8,
+      "PrimaryColor": [
+        0.18,
+        0.12,
+        0.08
+      ],
+      "ParamA": 7.0,
+      "SecondaryColor": [
+        0.4,
+        0.3,
+        0.2
+      ],
+      "ParamB": 0.53,
+      "TertiaryColor": [
+        1.0,
+        0.9,
+        0.8
+      ],
+      "ParamC": 0.23,
+      "Pos0": [
+        0.0,
+        0.0,
+        6365.0
+      ],
+      "ParamD": 0.0,
+      "Pos1_or_AxisX": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "ParamE": 0.035,
+      "AxisY_or_LightDir": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "ParamF": 25.0,
+      "AxisZ_or_AbsExt": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "ParamG": 0.0,
+      "ExtraVec": [
+        192.0,
+        108.0,
+        16.0
+      ],
+      "ParamH": 0.0,
+      "UV_and_Extra": [
+        0.5,
+        0.5,
+        0.1,
+        4.0
+      ],
+      "OneOverExposure": 1.0,
+      "AuxScalar": 0.5,
+      "ModeSwitch": 0,
+      "Flags": 1
+    }
+  }
+}

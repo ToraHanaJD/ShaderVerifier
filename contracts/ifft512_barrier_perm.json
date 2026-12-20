@@ -1,0 +1,102 @@
+{
+  "schema_version": "barrier_contract.v1",
+  "contract_id": "ifft512_32f_cooley_tukey_perm",
+  "expected_artifact_sha256": "5a217e8b7cac227bad4a2e61147790eef8fa454ffdabde71a079748b3a8c617a",
+  "unit_match": "*IFFT512_32F*",
+  "local_size": [256, 1, 1],
+  "entry_permissions": [
+    {
+      "shared": "gsFFTData",
+      "footprint": { "kind": "single", "index": "tid" },
+      "fraction": { "kind": "full" }
+    },
+    {
+      "shared": "gsFFTData",
+      "footprint": { "kind": "single", "index": "tid + 256" },
+      "fraction": { "kind": "full" }
+    }
+  ],
+  "barriers": [
+    {
+      "anchor": {
+        "anchor_id": "ifft512_init_to_read",
+        "block_id": "bb_355",
+        "barrier_ordinal": 0,
+        "loop_depth": 0
+      },
+      "pre_permissions": [
+        {
+          "shared": "gsFFTData",
+          "footprint": { "kind": "single", "index": "tid" },
+          "fraction": { "kind": "full" }
+        },
+        {
+          "shared": "gsFFTData",
+          "footprint": { "kind": "single", "index": "tid + 256" },
+          "fraction": { "kind": "full" }
+        }
+      ],
+      "post_permissions": [
+        {
+          "shared": "gsFFTData",
+          "footprint": { "kind": "all_slots" },
+          "fraction": { "kind": "inv_group_size", "mul": 1 }
+        }
+      ]
+    },
+    {
+      "anchor": {
+        "anchor_id": "ifft512_stage_read_to_write",
+        "block_id": "bb_467",
+        "barrier_ordinal": 1,
+        "loop_depth": 1
+      },
+      "pre_permissions": [
+        {
+          "shared": "gsFFTData",
+          "footprint": { "kind": "all_slots" },
+          "fraction": { "kind": "inv_group_size", "mul": 1 }
+        }
+      ],
+      "post_permissions": [
+        {
+          "shared": "gsFFTData",
+          "footprint": { "kind": "single", "index": "tid" },
+          "fraction": { "kind": "full" }
+        },
+        {
+          "shared": "gsFFTData",
+          "footprint": { "kind": "single", "index": "tid + 256" },
+          "fraction": { "kind": "full" }
+        }
+      ]
+    },
+    {
+      "anchor": {
+        "anchor_id": "ifft512_stage_write_to_read",
+        "block_id": "bb_467",
+        "barrier_ordinal": 2,
+        "loop_depth": 1
+      },
+      "pre_permissions": [
+        {
+          "shared": "gsFFTData",
+          "footprint": { "kind": "single", "index": "tid" },
+          "fraction": { "kind": "full" }
+        },
+        {
+          "shared": "gsFFTData",
+          "footprint": { "kind": "single", "index": "tid + 256" },
+          "fraction": { "kind": "full" }
+        }
+      ],
+      "post_permissions": [
+        {
+          "shared": "gsFFTData",
+          "footprint": { "kind": "all_slots" },
+          "fraction": { "kind": "inv_group_size", "mul": 1 }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+name: Shader verification
+
+"on":
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  verify:
+    # This job runs native GPU tests. Trigger manually on an isolated, freshly provisioned runner.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, Windows, X64, shader-verifier]
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      SV_CI_RUN: windows-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -B scripts/ci_hygiene.py init --src target/ci/${{ env.SV_CI_RUN }}
+      - run: python -B scripts/ci_hygiene.py run -- cargo fetch --locked
+      - run: python -B scripts/ci_hygiene.py run -- python -B scripts/check_rust_policy.py
+      - run: python -B scripts/ci_hygiene.py run -- cargo fmt --all -- --check
+      - run: python -B scripts/ci_hygiene.py run -- cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: python -B scripts/ci_hygiene.py run -- cargo build --locked --release -p shader-verifier
+      - run: python -B scripts/ci_hygiene.py doctor --exe ./target/release/shader-verifier.exe
+      - run: python -B scripts/ci_hygiene.py run -- cargo test --locked --workspace
+      - run: python -B scripts/ci_hygiene.py run -- python -B -m unittest discover -s engines/ue/tools -v
+      - run: python -B scripts/ci_hygiene.py run -- python -B -m unittest discover -s engines/godot/tools -v
+      - run: python -B scripts/ci_hygiene.py run -- python -B -m unittest discover -s tools/mcp -v
+      - run: python -B scripts/ci_hygiene.py run -- node --test engines/threejs/tools/test_threejs_capture.mjs
+      - run: python -B scripts/ci_hygiene.py run -- python -B -m unittest discover -s scripts -v
+      - run: python -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier.exe verify-pipeline --capabilities examples/pipeline/threejs_webgpu.capabilities.json --pipeline-state examples/pipeline/pipeline_state.json --wgsl examples/wgsl/fragment.wgsl --entry shade --deterministic --receipt-out target/ci/${{ env.SV_CI_RUN }}/pipeline-receipt.json
+      - run: python -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier.exe verify-variants --space examples/variants/space.json --manifest examples/variants/complete.json --deterministic --receipt-out target/ci/${{ env.SV_CI_RUN }}/variants-receipt.json
+      - run: python -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier.exe protocol --template cross_thread_shared_state --mode induction --deterministic --receipt-out target/ci/${{ env.SV_CI_RUN }}/protocol-receipt.json --sarif-out target/ci/${{ env.SV_CI_RUN }}/protocol.sarif --md-out target/ci/${{ env.SV_CI_RUN }}/protocol.md
+      - run: python -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier.exe verify-engine --engine godot --dump-dir examples/godot/project --filter compute/reduce --dedup auto --job-timeout-ms 30000 --out-dir target/ci/${{ env.SV_CI_RUN }} --sarif-out target/ci/${{ env.SV_CI_RUN }}/findings.sarif --md-out target/ci/${{ env.SV_CI_RUN }}/findings.md
+      - name: Stage sanitized public reports
+        id: stage
+        run: python -B scripts/ci_hygiene.py stage --profile windows --src target/ci/${{ env.SV_CI_RUN }} --dst target/ci-public/${{ env.SV_CI_RUN }}
+      - name: Append the verification report
+        if: success() && steps.stage.outcome == 'success'
+        run: |
+          Get-Content -Raw -Encoding utf8 target/ci-public/${{ env.SV_CI_RUN }}/findings.md | Add-Content -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+      - name: Publish SARIF 2.1.0
+        if: success() && steps.stage.outcome == 'success'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: target/ci-public/${{ env.SV_CI_RUN }}/findings.sarif
+          category: shader-verifier-godot
+      - name: Archive sanitized public reports
+        if: success() && steps.stage.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shader-verification
+          path: target/ci-public/${{ env.SV_CI_RUN }}/
+          if-no-files-found: error
+
+  verify-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      SV_CI_RUN: linux-${{ github.run_id }}-${{ github.run_attempt }}
+      SV_PYTHON_BIN: .venv/bin/python
+      SV_Z3_BIN: .venv/bin/z3
+      SV_TLA_JAR: .cache/tla2tools.jar
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: python3 -B scripts/ci_hygiene.py init --src target/ci/${{ env.SV_CI_RUN }}
+      - run: python3 -B scripts/ci_hygiene.py run -- cargo fetch --locked
+      - run: python3 -B scripts/ci_hygiene.py run -- python3 -B scripts/check_rust_policy.py
+      - run: python3 -B scripts/ci_hygiene.py run -- cargo fmt --all -- --check
+      - run: python3 -B scripts/ci_hygiene.py run -- cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: python3 -B scripts/ci_hygiene.py run -- python3 -m venv .venv
+      - run: python3 -B scripts/ci_hygiene.py run -- .venv/bin/python -m pip install z3-solver bitwuzla cvc5 PyYAML
+      - run: python3 -B scripts/ci_hygiene.py run -- .venv/bin/python -B scripts/check_ci_templates.py
+      - run: python3 -B scripts/ci_hygiene.py run -- mkdir -p .cache
+      - run: python3 -B scripts/ci_hygiene.py run -- curl --fail --location --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o .cache/tla2tools.jar
+      - run: echo 'b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7  .cache/tla2tools.jar' | python3 -B scripts/ci_hygiene.py run -- sha256sum --check
+      - run: python3 -B scripts/ci_hygiene.py run -- cargo test --locked -p sv_ir -p sv_smt -p sv_wgsl_frontend -p sv_spirv_frontend -p sv_msl_frontend -p sv_gles_frontend -p sv_protocol
+      - run: python3 -B scripts/ci_hygiene.py run -- cargo test --locked -p shader-verifier --test repro_readback_bridge
+      - run: python3 -B scripts/ci_hygiene.py run -- python3 -B -m unittest discover -s engines/ue/tools -v
+      - run: python3 -B scripts/ci_hygiene.py run -- python3 -B -m unittest discover -s engines/godot/tools -v
+      - run: python3 -B scripts/ci_hygiene.py run -- node --test engines/threejs/tools/test_threejs_capture.mjs
+      - run: python3 -B scripts/ci_hygiene.py run -- python3 -B -m unittest discover -s scripts -v
+      - run: python3 -B scripts/ci_hygiene.py run -- cargo build --locked --release -p shader-verifier
+      - run: python3 -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier verify-pipeline --capabilities examples/pipeline/threejs_webgpu.capabilities.json --pipeline-state examples/pipeline/pipeline_state.json --wgsl examples/wgsl/fragment.wgsl --entry shade --deterministic --receipt-out target/ci/${{ env.SV_CI_RUN }}/pipeline-receipt.json
+      - run: python3 -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier verify-variants --space examples/variants/space.json --manifest examples/variants/complete.json --deterministic --receipt-out target/ci/${{ env.SV_CI_RUN }}/variants-receipt.json
+      - run: python3 -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier protocol --template cross_thread_shared_state --mode explicit --deterministic --receipt-out target/ci/${{ env.SV_CI_RUN }}/protocol-receipt.json --sarif-out target/ci/${{ env.SV_CI_RUN }}/protocol.sarif --md-out target/ci/${{ env.SV_CI_RUN }}/protocol.md
+      - name: Stage sanitized public reports
+        id: stage
+        run: python3 -B scripts/ci_hygiene.py stage --profile linux --src target/ci/${{ env.SV_CI_RUN }} --dst target/ci-public/${{ env.SV_CI_RUN }}
+      - name: Archive sanitized public reports
+        if: success() && steps.stage.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shader-verification-linux
+          path: target/ci-public/${{ env.SV_CI_RUN }}/
+          if-no-files-found: error

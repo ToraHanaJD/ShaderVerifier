@@ -1,0 +1,21 @@
+{
+  "schema_version": "variant_space.v1",
+  "space_id": "threejs_color",
+  "axes": [
+    {"name": "stage", "values": ["ps"]},
+    {"name": "platform", "values": ["WebGPU"]},
+    {"name": "shader", "values": ["ColorPass"]},
+    {"name": "entry", "values": ["shade"]},
+    {"name": "asset", "values": ["surface"]},
+    {"name": "color_space", "values": ["linear"]}
+  ],
+  "manifest_mapping": {
+    "axis_sources": {
+      "stage": "@stage",
+      "platform": "@platform",
+      "shader": "@logical_name",
+      "entry": "@entry_point",
+      "asset": "tag:material"
+    }
+  }
+}

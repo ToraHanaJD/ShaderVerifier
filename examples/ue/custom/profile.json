@@ -1,0 +1,15 @@
+{
+  "schema_version": "engine_profile.v1",
+  "profile_name": "custom-view",
+  "virtual_mounts": {
+    "/Project/": "examples/ue/custom/project",
+    "/Plugin/MyRenderer/": "examples/ue/custom/renderer"
+  },
+  "extra_defines": [
+    "USE_CUSTOM_VIEW",
+    "QUALITY=2"
+  ],
+  "extra_includes": [
+    "examples/ue/custom/headers"
+  ]
+}

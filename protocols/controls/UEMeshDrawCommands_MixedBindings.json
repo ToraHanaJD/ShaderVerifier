@@ -1,0 +1,367 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "UEMeshDrawCommands_MixedBindings",
+  "description": "Instance two visible commands without checking their shader bindings.",
+  "constants": {
+    "InstanceLimit": {"value": 3, "min_value": 1, "unbounded_symbolic": false},
+    "DrawCount": {"value": 5, "min_value": 1, "unbounded_symbolic": false}
+  },
+  "domains": {"Bindings": {"size": {"kind": "const", "value": 2}, "symmetric_elements": true, "unbounded_symbolic": false}},
+  "variables": [
+    {"name": "cached", "ty": {"kind": "map", "domain": "Bindings", "codomain": {"kind": "bool"}}},
+    {
+      "name": "instanceRun",
+      "ty": {
+        "kind": "bounded_seq",
+        "max_len": {"kind": "param", "name": "InstanceLimit"},
+        "record_fields": [
+          {"name": "binding", "ty": {"kind": "domain_ref", "domain": "Bindings", "allow_zero_none": false}},
+          {
+            "name": "primitive",
+            "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "DrawCount"}}
+          }
+        ]
+      }
+    },
+    {
+      "name": "passRefs",
+      "ty": {
+        "kind": "bounded_seq",
+        "max_len": {"kind": "param", "name": "DrawCount"},
+        "record_fields": [
+          {"name": "binding", "ty": {"kind": "domain_ref", "domain": "Bindings", "allow_zero_none": false}},
+          {
+            "name": "primitive",
+            "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "DrawCount"}}
+          }
+        ]
+      }
+    },
+    {"name": "gathered", "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "DrawCount"}}},
+    {"name": "retired", "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "DrawCount"}}},
+    {"name": "sawFull", "ty": {"kind": "bool"}},
+    {"name": "sawRemainder", "ty": {"kind": "bool"}}
+  ],
+  "init": [
+    {"kind": "map_const_bool", "var": "cached", "value": false},
+    {"kind": "seq_empty", "var": "instanceRun"},
+    {"kind": "seq_empty", "var": "passRefs"},
+    {"kind": "int", "var": "gathered", "value": 0},
+    {"kind": "int", "var": "retired", "value": 0},
+    {"kind": "bool", "var": "sawFull", "value": false},
+    {"kind": "bool", "var": "sawRemainder", "value": false}
+  ],
+  "actions": [
+    {
+      "id": "CacheCommand",
+      "params": [{"kind": "domain", "name": "b", "domain": "Bindings"}],
+      "guard": {"op": "not", "expr": {"op": "map_index", "map": "cached", "index": {"op": "var_ref", "name": "b"}}},
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "cached",
+          "index": {"op": "var_ref", "name": "b"},
+          "value": {"op": "bool_lit", "value": true}
+        }
+      ]
+    },
+    {
+      "id": "RecreateUniformBuffer",
+      "params": [{"kind": "domain", "name": "b", "domain": "Bindings"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {"op": "map_index", "map": "cached", "index": {"op": "var_ref", "name": "b"}},
+          {
+            "op": "forall",
+            "var": "i",
+            "domain": {"kind": "seq_indices", "seq": "instanceRun"},
+            "body": {
+              "op": "ne",
+              "lhs": {
+                "op": "seq_index_field",
+                "seq": "instanceRun",
+                "index": {"op": "var_ref", "name": "i"},
+                "field": "binding"
+              },
+              "rhs": {"op": "var_ref", "name": "b"}
+            }
+          },
+          {
+            "op": "forall",
+            "var": "i",
+            "domain": {"kind": "seq_indices", "seq": "passRefs"},
+            "body": {
+              "op": "ne",
+              "lhs": {
+                "op": "seq_index_field",
+                "seq": "passRefs",
+                "index": {"op": "var_ref", "name": "i"},
+                "field": "binding"
+              },
+              "rhs": {"op": "var_ref", "name": "b"}
+            }
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "map_point",
+          "var": "cached",
+          "index": {"op": "var_ref", "name": "b"},
+          "value": {"op": "bool_lit", "value": false}
+        }
+      ]
+    },
+    {
+      "id": "GatherVisible",
+      "params": [{"kind": "domain", "name": "b", "domain": "Bindings"}],
+      "guard": {
+        "op": "and",
+        "items": [
+          {"op": "map_index", "map": "cached", "index": {"op": "var_ref", "name": "b"}},
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "gathered"},
+            "rhs": {"op": "const_ref", "name": "DrawCount"}
+          },
+          {
+            "op": "lt",
+            "lhs": {"op": "seq_len", "seq": {"op": "var", "name": "instanceRun"}},
+            "rhs": {"op": "const_ref", "name": "InstanceLimit"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "seq",
+          "var": "instanceRun",
+          "value": {
+            "op": "append_record",
+            "seq": {"op": "var", "name": "instanceRun"},
+            "fields": {
+              "binding": {"op": "var_ref", "name": "b"},
+              "primitive": {"op": "add", "lhs": {"op": "var_ref", "name": "gathered"}, "rhs": {"op": "int_lit", "value": 1}}
+            }
+          }
+        },
+        {
+          "kind": "scalar",
+          "var": "gathered",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "gathered"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "SubmitInstances",
+      "guard": {
+        "op": "gt",
+        "lhs": {"op": "seq_len", "seq": {"op": "var", "name": "instanceRun"}},
+        "rhs": {"op": "int_lit", "value": 0}
+      },
+      "updates": [
+        {
+          "kind": "seq",
+          "var": "passRefs",
+          "value": {
+            "op": "concat",
+            "left": {"op": "var", "name": "passRefs"},
+            "right": {"op": "var", "name": "instanceRun"}
+          }
+        },
+        {"kind": "seq", "var": "instanceRun", "value": {"op": "empty"}},
+        {
+          "kind": "scalar",
+          "var": "sawFull",
+          "value": {
+            "op": "or",
+            "items": [
+              {"op": "var_ref", "name": "sawFull"},
+              {
+                "op": "eq",
+                "lhs": {"op": "seq_len", "seq": {"op": "var", "name": "instanceRun"}},
+                "rhs": {"op": "const_ref", "name": "InstanceLimit"}
+              }
+            ]
+          }
+        },
+        {
+          "kind": "scalar",
+          "var": "sawRemainder",
+          "value": {
+            "op": "or",
+            "items": [
+              {"op": "var_ref", "name": "sawRemainder"},
+              {
+                "op": "and",
+                "items": [
+                  {"op": "var_ref", "name": "sawFull"},
+                  {
+                    "op": "eq",
+                    "lhs": {"op": "var_ref", "name": "gathered"},
+                    "rhs": {"op": "const_ref", "name": "DrawCount"}
+                  },
+                  {
+                    "op": "lt",
+                    "lhs": {"op": "seq_len", "seq": {"op": "var", "name": "instanceRun"}},
+                    "rhs": {"op": "const_ref", "name": "InstanceLimit"}
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "RetireReference",
+      "guard": {
+        "op": "gt",
+        "lhs": {"op": "seq_len", "seq": {"op": "var", "name": "passRefs"}},
+        "rhs": {"op": "int_lit", "value": 0}
+      },
+      "updates": [
+        {"kind": "seq", "var": "passRefs", "value": {"op": "tail", "seq": "passRefs"}},
+        {
+          "kind": "scalar",
+          "var": "retired",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "retired"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "BoundUniformStillCached",
+      "expr": {
+        "op": "and",
+        "items": [
+          {
+            "op": "forall",
+            "var": "i",
+            "domain": {"kind": "seq_indices", "seq": "instanceRun"},
+            "body": {
+              "op": "map_index",
+              "map": "cached",
+              "index": {
+                "op": "seq_index_field",
+                "seq": "instanceRun",
+                "index": {"op": "var_ref", "name": "i"},
+                "field": "binding"
+              }
+            }
+          },
+          {
+            "op": "forall",
+            "var": "i",
+            "domain": {"kind": "seq_indices", "seq": "passRefs"},
+            "body": {
+              "op": "map_index",
+              "map": "cached",
+              "index": {
+                "op": "seq_index_field",
+                "seq": "passRefs",
+                "index": {"op": "var_ref", "name": "i"},
+                "field": "binding"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "IdenticalBindings",
+      "expr": {
+        "op": "forall",
+        "var": "i",
+        "domain": {"kind": "seq_indices", "seq": "instanceRun"},
+        "body": {
+          "op": "eq",
+          "lhs": {
+            "op": "seq_index_field",
+            "seq": "instanceRun",
+            "index": {"op": "var_ref", "name": "i"},
+            "field": "binding"
+          },
+          "rhs": {
+            "op": "seq_index_field",
+            "seq": "instanceRun",
+            "index": {"op": "int_lit", "value": 1},
+            "field": "binding"
+          }
+        }
+      }
+    },
+    {
+      "id": "PrimitiveConservation",
+      "expr": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "gathered"},
+        "rhs": {
+          "op": "add",
+          "lhs": {
+            "op": "add",
+            "lhs": {"op": "var_ref", "name": "retired"},
+            "rhs": {"op": "seq_len", "seq": {"op": "var", "name": "passRefs"}}
+          },
+          "rhs": {"op": "seq_len", "seq": {"op": "var", "name": "instanceRun"}}
+        }
+      }
+    },
+    {
+      "id": "OrderedInstanceIDs",
+      "expr": {
+        "op": "and",
+        "items": [
+          {
+            "op": "forall",
+            "var": "i",
+            "domain": {"kind": "seq_indices", "seq": "passRefs"},
+            "body": {
+              "op": "eq",
+              "lhs": {
+                "op": "seq_index_field",
+                "seq": "passRefs",
+                "index": {"op": "var_ref", "name": "i"},
+                "field": "primitive"
+              },
+              "rhs": {"op": "add", "lhs": {"op": "var_ref", "name": "retired"}, "rhs": {"op": "var_ref", "name": "i"}}
+            }
+          },
+          {
+            "op": "forall",
+            "var": "i",
+            "domain": {"kind": "seq_indices", "seq": "instanceRun"},
+            "body": {
+              "op": "eq",
+              "lhs": {
+                "op": "seq_index_field",
+                "seq": "instanceRun",
+                "index": {"op": "var_ref", "name": "i"},
+                "field": "primitive"
+              },
+              "rhs": {
+                "op": "add",
+                "lhs": {
+                  "op": "add",
+                  "lhs": {"op": "var_ref", "name": "retired"},
+                  "rhs": {"op": "seq_len", "seq": {"op": "var", "name": "passRefs"}}
+                },
+                "rhs": {"op": "var_ref", "name": "i"}
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "symmetry": {
+    "domain": "Bindings",
+    "group": "full_symmetric",
+    "rationale": "Only binding equality matters for commands with the same fixed pipeline state."
+  },
+  "witnesses": [
+    {"id": "full_instance_run", "expr": {"op": "var_ref", "name": "sawFull"}},
+    {"id": "final_partial_run", "expr": {"op": "var_ref", "name": "sawRemainder"}}
+  ]
+}

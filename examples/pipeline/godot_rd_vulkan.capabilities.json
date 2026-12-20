@@ -1,0 +1,43 @@
+{
+  "schema_version": "capabilities.v1",
+  "profile_id": "godot_rd_vulkan",
+  "backend": "vulkan",
+  "supported_stages": [
+    "cs",
+    "ps",
+    "vs"
+  ],
+  "features": {
+    "wave_ops": true
+  },
+  "wave_sizes": [
+    32,
+    64
+  ],
+  "max_workgroup_invocations": 1024,
+  "max_shared_memory_bytes": 32768,
+  "formats": {
+    "RGBA8_UNORM": {
+      "renderable": true,
+      "blendable": true,
+      "sampleable": true
+    },
+    "RGBA16_FLOAT": {
+      "renderable": true,
+      "blendable": true,
+      "sampleable": true
+    },
+    "D32_FLOAT": {
+      "depth_stencil": true
+    }
+  },
+  "creation_whitelist": {
+    "render_target_formats": [
+      "RGBA8_UNORM",
+      "RGBA16_FLOAT"
+    ],
+    "depth_stencil_formats": [
+      "D32_FLOAT"
+    ]
+  }
+}

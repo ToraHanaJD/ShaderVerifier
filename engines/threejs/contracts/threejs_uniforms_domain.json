@@ -1,0 +1,64 @@
+{
+  "schema_version": "domain_contract.v1",
+  "contract_set_id": "threejs_uniforms",
+  "symbols": [
+    {
+      "name": "resolution.x",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "resolution.y",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "cameraNear",
+      "ty": "fp32",
+      "host_verified": false
+    },
+    {
+      "name": "cameraFar",
+      "ty": "fp32",
+      "host_verified": false
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "finite_resolution_x",
+      "expression": "isfinite(resolution.x) && resolution.x >= 1.0 && resolution.x <= 65536.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "finite_resolution_y",
+      "expression": "isfinite(resolution.y) && resolution.y >= 1.0 && resolution.y <= 65536.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "finite_cameraNear",
+      "expression": "isfinite(cameraNear) && cameraNear >= 0.00001 && cameraNear <= 100000000.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "finite_cameraFar",
+      "expression": "isfinite(cameraFar) && cameraFar >= 0.00001 && cameraFar <= 100000000.0",
+      "host_verified": false
+    },
+    {
+      "contract_id": "camera_depth_order",
+      "expression": "cameraNear < cameraFar",
+      "host_verified": false
+    }
+  ],
+  "vacuity_guard": {
+    "required": true,
+    "canonical_witness": {
+      "resolution": [
+        1920,
+        1080
+      ],
+      "cameraNear": 0.1,
+      "cameraFar": 1000
+    }
+  }
+}

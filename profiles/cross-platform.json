@@ -1,0 +1,42 @@
+{
+  "schema_version": "engine_profile.v1",
+  "profile_name": "cross-platform",
+  "fp_mode": "DualMode_Symbolic",
+  "finite_cbuffer_inputs": true,
+  "export_targets": [
+    "vulkan",
+    "dx11",
+    "dx12",
+    "metal_ios",
+    "metal_macos",
+    "gles310"
+  ],
+  "required_pass1_tools": [
+    "spirv-val",
+    "spirv-reflect",
+    "spirv-cross",
+    "malioc",
+    "rga"
+  ],
+  "shared_memory_budget_bytes": 16384,
+  "max_workgroup_invocations": 256,
+  "register_budgets": {
+    "max_uavs": 8,
+    "max_srvs": 16,
+    "max_samplers": 16,
+    "max_cbvs": 12,
+    "max_varyings": 15,
+    "Mali-G710": 64,
+    "gfx1100_vgpr": 64,
+    "gfx1100_sgpr": 64,
+    "disallow_spills": true
+  },
+  "solver_budgets": {
+    "preferred_solver": "auto",
+    "timeout_ms": 15000,
+    "memory_limit_mb": 2048,
+    "cvc5_rlimit": 10000000,
+    "dxil_validator_timeout_ms": 15000
+  },
+  "tool_paths": {}
+}

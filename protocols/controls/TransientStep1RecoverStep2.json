@@ -1,0 +1,182 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "TransientStep1RecoverStep2",
+  "description": "Negative control for full-prefix 0..k BMC: violates Safety at step 1 and recovers at step 2",
+  "check_deadlock_default": false,
+  "constants": {
+    "MaxStep": {
+      "value": 6,
+      "unbounded_symbolic": false,
+      "min_value": 2
+    }
+  },
+  "domains": {},
+  "enums": {},
+  "variables": [
+    {
+      "name": "phase",
+      "ty": {
+        "kind": "bounded_int",
+        "min": 0,
+        "max": {
+          "kind": "param",
+          "name": "MaxStep"
+        }
+      }
+    },
+    {
+      "name": "hazard",
+      "ty": {
+        "kind": "bool"
+      }
+    }
+  ],
+  "init": [
+    {
+      "kind": "int",
+      "var": "phase",
+      "value": 0
+    },
+    {
+      "kind": "bool",
+      "var": "hazard",
+      "value": false
+    }
+  ],
+  "actions": [
+    {
+      "id": "Step0ToUnsafe1",
+      "params": [],
+      "guard": {
+        "op": "eq",
+        "lhs": {
+          "op": "var_ref",
+          "name": "phase"
+        },
+        "rhs": {
+          "op": "int_lit",
+          "value": 0
+        }
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "phase",
+          "value": {
+            "op": "int_lit",
+            "value": 1
+          }
+        },
+        {
+          "kind": "scalar",
+          "var": "hazard",
+          "value": {
+            "op": "bool_lit",
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "Step1RecoverToSafe2",
+      "params": [],
+      "guard": {
+        "op": "eq",
+        "lhs": {
+          "op": "var_ref",
+          "name": "phase"
+        },
+        "rhs": {
+          "op": "int_lit",
+          "value": 1
+        }
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "phase",
+          "value": {
+            "op": "int_lit",
+            "value": 2
+          }
+        },
+        {
+          "kind": "scalar",
+          "var": "hazard",
+          "value": {
+            "op": "bool_lit",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "StaySafe",
+      "params": [],
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "ge",
+            "lhs": {
+              "op": "var_ref",
+              "name": "phase"
+            },
+            "rhs": {
+              "op": "int_lit",
+              "value": 2
+            }
+          },
+          {
+            "op": "lt",
+            "lhs": {
+              "op": "var_ref",
+              "name": "phase"
+            },
+            "rhs": {
+              "op": "const_ref",
+              "name": "MaxStep"
+            }
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "phase",
+          "value": {
+            "op": "add",
+            "lhs": {
+              "op": "var_ref",
+              "name": "phase"
+            },
+            "rhs": {
+              "op": "int_lit",
+              "value": 1
+            }
+          }
+        },
+        {
+          "kind": "scalar",
+          "var": "hazard",
+          "value": {
+            "op": "bool_lit",
+            "value": false
+          }
+        }
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "NoTransientHazard",
+      "expr": {
+        "op": "not",
+        "expr": {
+          "op": "var_ref",
+          "name": "hazard"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": "pipeline_state.v1",
+  "pipeline_id": "offscreen_color",
+  "render_targets": [
+    {
+      "slot": 0,
+      "format": "RGBA8_UNORM",
+      "color_space": "linear",
+      "width": 1280,
+      "height": 720,
+      "blend": {
+        "enabled": true,
+        "src_color": "one",
+        "dst_color": "one_minus_src_alpha",
+        "premultiplied_alpha": true
+      }
+    }
+  ],
+  "viewport": { "x": 0, "y": 0, "width": 1280, "height": 720 },
+  "scissor": {
+    "dynamic": true,
+    "x": { "min": 0, "max": 640 },
+    "y": 0,
+    "width": { "min": 0, "max": 640 },
+    "height": 720,
+    "skip_draw_on_empty_intersection": true
+  },
+  "composition": {
+    "transparent_root": true,
+    "presentation_path": "offscreen_unpremultiply"
+  }
+}

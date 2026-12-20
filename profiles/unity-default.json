@@ -1,0 +1,14 @@
+{
+  "schema_version": "engine_profile.v1",
+  "profile_name": "unity-default",
+  "shared_memory_budget_bytes": 32768,
+  "max_workgroup_invocations": 1024,
+  "solver_budgets": {
+    "preferred_solver": "auto",
+    "timeout_ms": 15000,
+    "memory_limit_mb": 2048,
+    "cvc5_rlimit": 10000000,
+    "dxil_validator_timeout_ms": 15000
+  },
+  "tool_paths": {}
+}

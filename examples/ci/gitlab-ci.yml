@@ -1,0 +1,76 @@
+stages:
+  - verify
+
+shader-verification:
+  stage: verify
+  tags: [windows, shader-verifier]
+  timeout: 1h
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  script:
+    - python -B scripts/ci_hygiene.py init --src target/ci/gl-$env:CI_JOB_ID
+    - python -B scripts/ci_hygiene.py run -- cargo fetch --locked
+    - python -B scripts/ci_hygiene.py run -- python -B scripts/check_rust_policy.py
+    - python -B scripts/ci_hygiene.py run -- cargo fmt --all -- --check
+    - python -B scripts/ci_hygiene.py run -- cargo clippy --locked --workspace --all-targets -- -D warnings
+    - python -B scripts/ci_hygiene.py run -- cargo build --locked --release -p shader-verifier
+    - python -B scripts/ci_hygiene.py doctor --exe ./target/release/shader-verifier.exe
+    - python -B scripts/ci_hygiene.py run -- cargo test --locked --workspace
+    - python -B scripts/ci_hygiene.py run -- python -B -m unittest discover -s engines/ue/tools -v
+    - python -B scripts/ci_hygiene.py run -- python -B -m unittest discover -s engines/godot/tools -v
+    - python -B scripts/ci_hygiene.py run -- python -B -m unittest discover -s tools/mcp -v
+    - python -B scripts/ci_hygiene.py run -- node --test engines/threejs/tools/test_threejs_capture.mjs
+    - python -B scripts/ci_hygiene.py run -- python -B -m unittest discover -s scripts -v
+    - python -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier.exe verify-pipeline --capabilities examples/pipeline/threejs_webgpu.capabilities.json --pipeline-state examples/pipeline/pipeline_state.json --wgsl examples/wgsl/fragment.wgsl --entry shade --deterministic --receipt-out target/ci/gl-$env:CI_JOB_ID/pipeline-receipt.json
+    - python -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier.exe verify-variants --space examples/variants/space.json --manifest examples/variants/complete.json --deterministic --receipt-out target/ci/gl-$env:CI_JOB_ID/variants-receipt.json
+    - python -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier.exe protocol --template cross_thread_shared_state --mode induction --deterministic --receipt-out target/ci/gl-$env:CI_JOB_ID/protocol-receipt.json --sarif-out target/ci/gl-$env:CI_JOB_ID/protocol.sarif --md-out target/ci/gl-$env:CI_JOB_ID/protocol.md
+    - python -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier.exe verify-engine --engine godot --dump-dir examples/godot/project --filter compute/reduce --dedup auto --job-timeout-ms 30000 --out-dir target/ci/gl-$env:CI_JOB_ID --sarif-out target/ci/gl-$env:CI_JOB_ID/findings.sarif --md-out target/ci/gl-$env:CI_JOB_ID/findings.md
+    - python -B scripts/ci_hygiene.py stage --profile windows --src target/ci/gl-$env:CI_JOB_ID --dst target/ci-public/gl-$env:CI_JOB_ID
+    - Get-Content -Raw -Encoding utf8 target/ci-public/gl-$env:CI_JOB_ID/findings.md
+  artifacts:
+    when: on_success
+    expire_in: 14 days
+    paths:
+      - target/ci-public/gl-${CI_JOB_ID}/
+
+shader-verification-linux:
+  stage: verify
+  tags: [linux, shader-verifier]
+  timeout: 30m
+  variables:
+    SV_PYTHON_BIN: ".venv/bin/python"
+    SV_Z3_BIN: ".venv/bin/z3"
+    SV_TLA_JAR: ".cache/tla2tools.jar"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+  script:
+    - python3 -B scripts/ci_hygiene.py init --src target/ci/gl-${CI_JOB_ID}
+    - python3 -B scripts/ci_hygiene.py run -- cargo fetch --locked
+    - python3 -B scripts/ci_hygiene.py run -- python3 -B scripts/check_rust_policy.py
+    - python3 -B scripts/ci_hygiene.py run -- cargo fmt --all -- --check
+    - python3 -B scripts/ci_hygiene.py run -- cargo clippy --locked --workspace --all-targets -- -D warnings
+    - python3 -B scripts/ci_hygiene.py run -- python3 -m venv .venv
+    - python3 -B scripts/ci_hygiene.py run -- .venv/bin/python -m pip install z3-solver bitwuzla cvc5 PyYAML
+    - python3 -B scripts/ci_hygiene.py run -- .venv/bin/python -B scripts/check_ci_templates.py
+    - python3 -B scripts/ci_hygiene.py run -- mkdir -p .cache
+    - python3 -B scripts/ci_hygiene.py run -- curl --fail --location --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o .cache/tla2tools.jar
+    - echo 'b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7  .cache/tla2tools.jar' | python3 -B scripts/ci_hygiene.py run -- sha256sum --check
+    - python3 -B scripts/ci_hygiene.py run -- cargo test --locked -p sv_ir -p sv_smt -p sv_wgsl_frontend -p sv_spirv_frontend -p sv_msl_frontend -p sv_gles_frontend -p sv_protocol
+    - python3 -B scripts/ci_hygiene.py run -- cargo test --locked -p shader-verifier --test repro_readback_bridge
+    - python3 -B scripts/ci_hygiene.py run -- python3 -B -m unittest discover -s engines/ue/tools -v
+    - python3 -B scripts/ci_hygiene.py run -- python3 -B -m unittest discover -s engines/godot/tools -v
+    - python3 -B scripts/ci_hygiene.py run -- node --test engines/threejs/tools/test_threejs_capture.mjs
+    - python3 -B scripts/ci_hygiene.py run -- python3 -B -m unittest discover -s scripts -v
+    - python3 -B scripts/ci_hygiene.py run -- cargo build --locked --release -p shader-verifier
+    - python3 -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier verify-pipeline --capabilities examples/pipeline/threejs_webgpu.capabilities.json --pipeline-state examples/pipeline/pipeline_state.json --wgsl examples/wgsl/fragment.wgsl --entry shade --deterministic --receipt-out target/ci/gl-${CI_JOB_ID}/pipeline-receipt.json
+    - python3 -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier verify-variants --space examples/variants/space.json --manifest examples/variants/complete.json --deterministic --receipt-out target/ci/gl-${CI_JOB_ID}/variants-receipt.json
+    - python3 -B scripts/ci_hygiene.py run -- ./target/release/shader-verifier protocol --template cross_thread_shared_state --mode explicit --deterministic --receipt-out target/ci/gl-${CI_JOB_ID}/protocol-receipt.json --sarif-out target/ci/gl-${CI_JOB_ID}/protocol.sarif --md-out target/ci/gl-${CI_JOB_ID}/protocol.md
+    - python3 -B scripts/ci_hygiene.py stage --profile linux --src target/ci/gl-${CI_JOB_ID} --dst target/ci-public/gl-${CI_JOB_ID}
+  artifacts:
+    when: on_success
+    expire_in: 14 days
+    paths:
+      - target/ci-public/gl-${CI_JOB_ID}/

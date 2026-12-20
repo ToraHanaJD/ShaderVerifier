@@ -1,0 +1,14 @@
+#include "/Project/Screen.ush"
+#include <Exposure.ush>
+#if !USE_CUSTOM_VIEW || QUALITY != 2
+#error Unexpected project configuration
+#endif
+
+cbuffer View : register(b0) { float4 View_ViewSizeAndInvSize; };
+cbuffer Project : register(b3) { float RenderWidth; float ExposureScale; };
+
+float4 MainPS() : SV_Target
+{
+    return float4(ProjectScale / RenderWidth, ExposureUnit / ExposureScale,
+                  1.0f / View_ViewSizeAndInvSize.x, 1.0f);
+}

@@ -1,0 +1,15 @@
+[package]
+name = "sv_protocol"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+
+[dependencies]
+sv_ir = { workspace = true }
+sv_smt = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+thiserror = { workspace = true }
+rayon = { workspace = true }

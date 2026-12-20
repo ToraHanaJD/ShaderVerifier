@@ -1,0 +1,37 @@
+{
+  "schema_version": "capabilities.v1",
+  "profile_id": "threejs_webgpu",
+  "backend": "webgpu",
+  "supported_stages": [
+    "cs",
+    "ps",
+    "vs"
+  ],
+  "features": {},
+  "max_workgroup_invocations": 256,
+  "max_shared_memory_bytes": 16384,
+  "formats": {
+    "RGBA8_UNORM": {
+      "renderable": true,
+      "blendable": true,
+      "sampleable": true
+    },
+    "RGBA16_FLOAT": {
+      "renderable": true,
+      "blendable": true,
+      "sampleable": true
+    },
+    "D32_FLOAT": {
+      "depth_stencil": true
+    }
+  },
+  "creation_whitelist": {
+    "render_target_formats": [
+      "RGBA8_UNORM",
+      "RGBA16_FLOAT"
+    ],
+    "depth_stencil_formats": [
+      "D32_FLOAT"
+    ]
+  }
+}

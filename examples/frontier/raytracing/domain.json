@@ -1,0 +1,88 @@
+{
+  "schema_version": "domain_contract.v1",
+  "contract_set_id": "single_candidate",
+  "raytracing": {
+    "max_payload_bytes": 8,
+    "max_attribute_bytes": 4,
+    "max_recursion_depth": 1,
+    "dispatch_dimensions": [
+      64,
+      1,
+      1
+    ],
+    "acceleration_structure": {
+      "space": 0,
+      "register": 0,
+      "base_address": 65536,
+      "byte_length": 4096,
+      "geometry_count": 1,
+      "instance_contribution": 0,
+      "instance_mask": 255,
+      "max_candidates": 1
+    },
+    "uavs": [
+      {
+        "space": 0,
+        "register": 0,
+        "byte_length": 256
+      }
+    ],
+    "shader_table": {
+      "raygen": {
+        "base_address": 4096,
+        "byte_length": 64,
+        "stride_bytes": 64,
+        "records": [
+          {
+            "export": "RayGen",
+            "local_root": [
+              {
+                "binding": {
+                  "class": "UAV",
+                  "space": 0,
+                  "register": 0
+                },
+                "offset_bytes": 32,
+                "size_bytes": 8
+              }
+            ]
+          }
+        ]
+      },
+      "miss_records": {
+        "base_address": 8192,
+        "byte_length": 64,
+        "stride_bytes": 64,
+        "records": [
+          {
+            "export": "Miss",
+            "local_root": []
+          }
+        ]
+      },
+      "hit_groups": {
+        "base_address": 12288,
+        "byte_length": 64,
+        "stride_bytes": 64,
+        "records": [
+          {
+            "closest_hit": "Closest",
+            "any_hit": "Any",
+            "intersection": "Intersect"
+          }
+        ]
+      },
+      "callable_records": {
+        "base_address": 16384,
+        "byte_length": 64,
+        "stride_bytes": 64,
+        "records": [
+          {
+            "export": "Shade",
+            "local_root": []
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,309 @@
+{
+  "schema_version": "protocol_ir.v1",
+  "model_id": "UERDGTextureExtraction_EarlyPublication",
+  "description": "QueueTextureExtraction publishes its output pointer during setup.",
+  "constants": {"MaxGraphs": {"value": 5, "min_value": 2, "unbounded_symbolic": true}},
+  "domains": {
+    "GraphIds": {"size": {"kind": "param", "name": "MaxGraphs"}, "symmetric_elements": false, "unbounded_symbolic": false}
+  },
+  "enums": {"Stage": ["idle", "setup", "queued", "extracted", "registered"]},
+  "variables": [
+    {"name": "stage", "ty": {"kind": "enum", "enum_name": "Stage"}},
+    {"name": "serial", "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxGraphs"}}},
+    {"name": "rdgHandleGraph", "ty": {"kind": "domain_ref", "domain": "GraphIds", "allow_zero_none": true}},
+    {
+      "name": "pooledOwner",
+      "ty": {"kind": "bounded_int", "min": 0, "max": {"kind": "param", "name": "MaxGraphs"}}
+    }
+  ],
+  "init": [
+    {"kind": "enum", "var": "stage", "variant": "idle"},
+    {"kind": "int", "var": "serial", "value": 0},
+    {"kind": "int", "var": "rdgHandleGraph", "value": 0},
+    {"kind": "int", "var": "pooledOwner", "value": 0}
+  ],
+  "actions": [
+    {
+      "id": "CreateTexture",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "var_ref", "name": "stage"},
+            "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "idle"}
+          },
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "serial"},
+            "rhs": {"op": "const_ref", "name": "MaxGraphs"}
+          }
+        ]
+      },
+      "updates": [
+        {"kind": "scalar", "var": "stage", "value": {"op": "enum_lit", "enum_name": "Stage", "variant": "setup"}},
+        {
+          "kind": "scalar",
+          "var": "serial",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "serial"}, "rhs": {"op": "int_lit", "value": 1}}
+        },
+        {
+          "kind": "scalar",
+          "var": "rdgHandleGraph",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "serial"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "ExecuteWithoutExtraction",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "stage"},
+        "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "setup"}
+      },
+      "updates": [
+        {"kind": "scalar", "var": "stage", "value": {"op": "enum_lit", "enum_name": "Stage", "variant": "idle"}},
+        {"kind": "scalar", "var": "rdgHandleGraph", "value": {"op": "int_lit", "value": 0}}
+      ]
+    },
+    {
+      "id": "QueueTextureExtraction",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "var_ref", "name": "stage"},
+            "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "setup"}
+          },
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "serial"},
+            "rhs": {"op": "const_ref", "name": "MaxGraphs"}
+          }
+        ]
+      },
+      "updates": [
+        {"kind": "scalar", "var": "stage", "value": {"op": "enum_lit", "enum_name": "Stage", "variant": "queued"}},
+        {"kind": "scalar", "var": "pooledOwner", "value": {"op": "var_ref", "name": "serial"}}
+      ]
+    },
+    {
+      "id": "ExecuteProducer",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "stage"},
+        "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "queued"}
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "stage",
+          "value": {"op": "enum_lit", "enum_name": "Stage", "variant": "extracted"}
+        },
+        {"kind": "scalar", "var": "pooledOwner", "value": {"op": "var_ref", "name": "serial"}},
+        {"kind": "scalar", "var": "rdgHandleGraph", "value": {"op": "int_lit", "value": 0}}
+      ]
+    },
+    {
+      "id": "RegisterExternalTexture",
+      "guard": {
+        "op": "and",
+        "items": [
+          {
+            "op": "eq",
+            "lhs": {"op": "var_ref", "name": "stage"},
+            "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "extracted"}
+          },
+          {
+            "op": "lt",
+            "lhs": {"op": "var_ref", "name": "serial"},
+            "rhs": {"op": "const_ref", "name": "MaxGraphs"}
+          }
+        ]
+      },
+      "updates": [
+        {
+          "kind": "scalar",
+          "var": "stage",
+          "value": {"op": "enum_lit", "enum_name": "Stage", "variant": "registered"}
+        },
+        {
+          "kind": "scalar",
+          "var": "serial",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "serial"}, "rhs": {"op": "int_lit", "value": 1}}
+        },
+        {
+          "kind": "scalar",
+          "var": "rdgHandleGraph",
+          "value": {"op": "add", "lhs": {"op": "var_ref", "name": "serial"}, "rhs": {"op": "int_lit", "value": 1}}
+        }
+      ]
+    },
+    {
+      "id": "ExecuteConsumer",
+      "guard": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "stage"},
+        "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "registered"}
+      },
+      "updates": [
+        {"kind": "scalar", "var": "stage", "value": {"op": "enum_lit", "enum_name": "Stage", "variant": "idle"}},
+        {"kind": "scalar", "var": "rdgHandleGraph", "value": {"op": "int_lit", "value": 0}},
+        {"kind": "scalar", "var": "pooledOwner", "value": {"op": "int_lit", "value": 0}}
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "NoEarlyPooledResult",
+      "expr": {
+        "op": "implies",
+        "lhs": {
+          "op": "or",
+          "items": [
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "stage"},
+              "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "idle"}
+            },
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "stage"},
+              "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "setup"}
+            },
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "stage"},
+              "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "queued"}
+            }
+          ]
+        },
+        "rhs": {"op": "eq", "lhs": {"op": "var_ref", "name": "pooledOwner"}, "rhs": {"op": "int_lit", "value": 0}}
+      }
+    },
+    {
+      "id": "HandleLocalToGraph",
+      "expr": {
+        "op": "eq",
+        "lhs": {"op": "var_ref", "name": "rdgHandleGraph"},
+        "rhs": {
+          "op": "ite",
+          "cond": {
+            "op": "or",
+            "items": [
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "stage"},
+                "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "setup"}
+              },
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "stage"},
+                "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "queued"}
+              },
+              {
+                "op": "eq",
+                "lhs": {"op": "var_ref", "name": "stage"},
+                "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "registered"}
+              }
+            ]
+          },
+          "then_expr": {"op": "var_ref", "name": "serial"},
+          "else_expr": {"op": "int_lit", "value": 0}
+        }
+      }
+    },
+    {
+      "id": "NoReuseAcrossGraphs",
+      "expr": {
+        "op": "implies",
+        "lhs": {
+          "op": "eq",
+          "lhs": {"op": "var_ref", "name": "stage"},
+          "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "registered"}
+        },
+        "rhs": {
+          "op": "and",
+          "items": [
+            {"op": "gt", "lhs": {"op": "var_ref", "name": "pooledOwner"}, "rhs": {"op": "int_lit", "value": 0}},
+            {
+              "op": "eq",
+              "lhs": {"op": "add", "lhs": {"op": "var_ref", "name": "pooledOwner"}, "rhs": {"op": "int_lit", "value": 1}},
+              "rhs": {"op": "var_ref", "name": "serial"}
+            },
+            {
+              "op": "ne",
+              "lhs": {"op": "var_ref", "name": "rdgHandleGraph"},
+              "rhs": {"op": "var_ref", "name": "pooledOwner"}
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ExtractionHasProducer",
+      "expr": {
+        "op": "implies",
+        "lhs": {
+          "op": "eq",
+          "lhs": {"op": "var_ref", "name": "stage"},
+          "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "extracted"}
+        },
+        "rhs": {
+          "op": "and",
+          "items": [
+            {"op": "gt", "lhs": {"op": "var_ref", "name": "pooledOwner"}, "rhs": {"op": "int_lit", "value": 0}},
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "pooledOwner"},
+              "rhs": {"op": "var_ref", "name": "serial"}
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ValidGraphSerial",
+      "expr": {
+        "op": "implies",
+        "lhs": {
+          "op": "not",
+          "expr": {
+            "op": "eq",
+            "lhs": {"op": "var_ref", "name": "stage"},
+            "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "idle"}
+          }
+        },
+        "rhs": {"op": "gt", "lhs": {"op": "var_ref", "name": "serial"}, "rhs": {"op": "int_lit", "value": 0}}
+      }
+    },
+    {
+      "id": "SpaceForConsumer",
+      "expr": {
+        "op": "implies",
+        "lhs": {
+          "op": "or",
+          "items": [
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "stage"},
+              "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "queued"}
+            },
+            {
+              "op": "eq",
+              "lhs": {"op": "var_ref", "name": "stage"},
+              "rhs": {"op": "enum_lit", "enum_name": "Stage", "variant": "extracted"}
+            }
+          ]
+        },
+        "rhs": {"op": "lt", "lhs": {"op": "var_ref", "name": "serial"}, "rhs": {"op": "const_ref", "name": "MaxGraphs"}}
+      }
+    }
+  ],
+  "symmetry": {
+    "domain": "GraphIds",
+    "group": "none",
+    "rationale": "Graph serials are ordered, so permutations must be rejected."
+  }
+}

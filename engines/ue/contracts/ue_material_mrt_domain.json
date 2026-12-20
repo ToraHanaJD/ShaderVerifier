@@ -1,0 +1,307 @@
+{
+  "schema_version": "1.0",
+  "contract_suite": "ue_material_mrt_domain",
+  "description": "UE 5.x static materials, four render targets, masked surfaces and texture bindings.",
+  "abi_ref": "../abi/canonical_mrt_v2.hlsli",
+  "abi_version_hex": "0x53564D32",
+  "vertex_input_layout": {
+    "stride_bytes": 112,
+    "fields": [
+      {
+        "semantic": "POSITION",
+        "semantic_index": 0,
+        "format": "R32G32B32_FLOAT",
+        "byte_offset": 0
+      },
+      {
+        "semantic": "TEXCOORD",
+        "semantic_index": 0,
+        "format": "R32G32B32A32_FLOAT",
+        "byte_offset": 12
+      },
+      {
+        "semantic": "TEXCOORD",
+        "semantic_index": 1,
+        "format": "R32G32B32A32_FLOAT",
+        "byte_offset": 28
+      },
+      {
+        "semantic": "NORMAL",
+        "semantic_index": 0,
+        "format": "R32G32B32_FLOAT",
+        "byte_offset": 44
+      },
+      {
+        "semantic": "TANGENT",
+        "semantic_index": 0,
+        "format": "R32G32B32A32_FLOAT",
+        "byte_offset": 56
+      },
+      {
+        "semantic": "COLOR",
+        "semantic_index": 0,
+        "format": "R32G32B32A32_FLOAT",
+        "byte_offset": 72
+      },
+      {
+        "semantic": "TEXCOORD",
+        "semantic_index": 2,
+        "format": "R32G32B32A32_FLOAT",
+        "byte_offset": 88
+      },
+      {
+        "semantic": "TEXCOORD",
+        "semantic_index": 3,
+        "format": "R32G32_FLOAT",
+        "byte_offset": 104
+      }
+    ],
+    "notes": "POSITION is clip-space xy + depth z (w=1); TEXCOORD0=UVs01, TEXCOORD1=UVs23, NORMAL=WorldNormal_UE, TANGENT=WorldTangent_UE, COLOR=VertexColor, TEXCOORD2.xyz=WorldPos_UE_cm, TEXCOORD2.w/TEXCOORD3=reserved."
+  },
+  "mrt_output_layout": {
+    "num_render_targets": 4,
+    "format": "R32G32B32A32_FLOAT",
+    "depth_format": "D32_FLOAT",
+    "targets": [
+      {
+        "slot": 0,
+        "name": "MRT0_BaseColor_Metallic",
+        "channels": [
+          "BaseColor.r",
+          "BaseColor.g",
+          "BaseColor.b",
+          "Metallic"
+        ]
+      },
+      {
+        "slot": 1,
+        "name": "MRT1_WorldNormal_Roughness",
+        "channels": [
+          "WorldNormal_UE.x",
+          "WorldNormal_UE.y",
+          "WorldNormal_UE.z",
+          "Roughness"
+        ]
+      },
+      {
+        "slot": 2,
+        "name": "MRT2_Emissive_Specular",
+        "channels": [
+          "Emissive.r",
+          "Emissive.g",
+          "Emissive.b",
+          "Specular"
+        ]
+      },
+      {
+        "slot": 3,
+        "name": "MRT3_AO_ShadingModel_Mask",
+        "channels": [
+          "AmbientOcclusion",
+          "OpacityMask",
+          "ShadingModelID_Canonical",
+          "Anisotropy"
+        ]
+      }
+    ]
+  },
+  "symbolic_shading_model_routing": {
+    "description": "Mandatory symbolic enum routing to canonical MRT3.b floats. Never compare raw engine integers.",
+    "entries": [
+      {
+        "canonical_name": "Unlit",
+        "canonical_macro": "CANONICAL_MRT_SM_UNLIT",
+        "canonical_value": 0.0,
+        "ue_enum": "MSM_Unlit",
+        "ue_numeric": 0
+      },
+      {
+        "canonical_name": "DefaultLit",
+        "canonical_macro": "CANONICAL_MRT_SM_DEFAULT_LIT",
+        "canonical_value": 1.0,
+        "ue_enum": "MSM_DefaultLit",
+        "ue_numeric": 1
+      },
+      {
+        "canonical_name": "Subsurface",
+        "canonical_macro": "CANONICAL_MRT_SM_SUBSURFACE",
+        "canonical_value": 2.0,
+        "ue_enum": "MSM_Subsurface",
+        "ue_numeric": 2
+      },
+      {
+        "canonical_name": "PreintegratedSkin",
+        "canonical_macro": "CANONICAL_MRT_SM_PREINTEGRATED_SKIN",
+        "canonical_value": 3.0,
+        "ue_enum": "MSM_PreintegratedSkin",
+        "ue_numeric": 3
+      },
+      {
+        "canonical_name": "ClearCoat",
+        "canonical_macro": "CANONICAL_MRT_SM_CLEAR_COAT",
+        "canonical_value": 4.0,
+        "ue_enum": "MSM_ClearCoat",
+        "ue_numeric": 4
+      },
+      {
+        "canonical_name": "SubsurfaceProfile",
+        "canonical_macro": "CANONICAL_MRT_SM_SUBSURFACE_PROFILE",
+        "canonical_value": 5.0,
+        "ue_enum": "MSM_SubsurfaceProfile",
+        "ue_numeric": 5
+      },
+      {
+        "canonical_name": "TwoSidedFoliage",
+        "canonical_macro": "CANONICAL_MRT_SM_TWOSIDED_FOLIAGE",
+        "canonical_value": 6.0,
+        "ue_enum": "MSM_TwoSidedFoliage",
+        "ue_numeric": 6
+      },
+      {
+        "canonical_name": "Hair",
+        "canonical_macro": "CANONICAL_MRT_SM_HAIR",
+        "canonical_value": 7.0,
+        "ue_enum": "MSM_Hair",
+        "ue_numeric": 7
+      },
+      {
+        "canonical_name": "Cloth",
+        "canonical_macro": "CANONICAL_MRT_SM_CLOTH",
+        "canonical_value": 8.0,
+        "ue_enum": "MSM_Cloth",
+        "ue_numeric": 8
+      },
+      {
+        "canonical_name": "Eye",
+        "canonical_macro": "CANONICAL_MRT_SM_EYE",
+        "canonical_value": 9.0,
+        "ue_enum": "MSM_Eye",
+        "ue_numeric": 9
+      }
+    ]
+  },
+  "dual_clear_sentinels": {
+    "pass_a_rtv_u32": "0xDEADBEEF",
+    "pass_a_dsv_f32": 1.0,
+    "pass_b_rtv_u32": "0x5A5AA5A5",
+    "pass_b_dsv_f32": 0.875,
+    "draw_depth_z": 0.5,
+    "overwrite_criterion": "For non-discarded pixels, pass_a_u32 == pass_b_u32 (and depth == draw_depth_z); for Masked clipped pixels, pass_a_u32 == 0xDEADBEEF, pass_b_u32 == 0x5A5AA5A5, depth_a == 1.0, depth_b == 0.875."
+  },
+  "interpolant_domains": {
+    "UVs01": {
+      "min": -4.0,
+      "max": 4.0,
+      "finite": true
+    },
+    "UVs23": {
+      "min": -4.0,
+      "max": 4.0,
+      "finite": true
+    },
+    "WorldPos_UE_cm": {
+      "min": -100000.0,
+      "max": 100000.0,
+      "finite": true
+    },
+    "WorldNormal_UE": {
+      "min_norm": 0.25,
+      "max_norm": 2.0,
+      "finite": true
+    },
+    "WorldTangent_UE_xyz": {
+      "min_norm": 0.25,
+      "max_norm": 2.0,
+      "finite": true
+    },
+    "WorldTangent_UE_w": {
+      "allowed_values": [
+        -1.0,
+        1.0
+      ]
+    },
+    "VertexColor": {
+      "min": 0.0,
+      "max": 1.0,
+      "finite": true
+    },
+    "NonDegenerateFrame": "|cross(WorldNormal_UE, WorldTangent_UE.xyz)| >= 0.05"
+  },
+  "masked_and_twosided_semantics": {
+    "ue_clip_formula": "clip(GetMaterialMaskInputRaw(PixelMaterialInputs) - GetMaterialOpacityMaskClipValue())",
+    "ue_twosided_normal": "Parameters.TwoSidedSign *= GetFloatFacingSign(bIsFrontFace) when MATERIAL_TWOSIDED else 1.0",
+    "masked_probes": {
+      "pass_below_threshold": "opacity_mask < clip_value -> pixel clipped, RTV keeps dual sentinel, D32F keeps clear depth",
+      "at_threshold": "opacity_mask == clip_value survives, validated with both adjacent binary32 thresholds",
+      "pass_above_threshold": "opacity_mask > clip_value -> pixel written, RTV matches across dual sentinels, D32F == draw_depth_z",
+      "front_face_and_back_face": "TwoSided Masked materials tested with both front-facing (SV_IsFrontFace=true) and back-facing (SV_IsFrontFace=false, CullMode=NONE) draws"
+    }
+  },
+  "supported_scope": {
+    "verifiable_classifications": [
+      "VERIFIABLE_OPAQUE_STATIC",
+      "VERIFIABLE_MASKED_STATIC"
+    ],
+    "unsupported_feature_reasons": [
+      "BLEND_TRANSLUCENT",
+      "BLEND_ADDITIVE",
+      "BLEND_MODULATE",
+      "BLEND_ALPHA_COMPOSITE",
+      "MATERIAL_DOMAIN_DEFERRED_DECAL",
+      "MATERIAL_DOMAIN_POST_PROCESS",
+      "MATERIAL_DOMAIN_UI",
+      "WORLD_POSITION_OFFSET",
+      "SCENE_DEPTH_OR_SCENE_TEXTURE",
+      "REFRACTION",
+      "VIRTUAL_TEXTURE",
+      "SKINNED_OR_NON_LOCAL_VF",
+      "DITHER_OPACITY_MASK_TAA",
+      "MATERIAL_FUNCTION_NOT_MATERIAL",
+      "REDIRECTOR_NOT_MATERIAL",
+      "RAYTRACING_ONLY"
+    ],
+    "honesty_rule": "Never substitute Opaque or quad templates for Translucent, Additive, Decal, WPO, SceneDepth, Refraction, VT, Skinned, or PostProcess materials; classify as UNSUPPORTED_FEATURE and exclude from alignment PASS counts."
+  },
+  "vacuity_guard": {
+    "require_joint_sat": true,
+    "require_finite_inputs": true,
+    "reject_unsat_premises": true,
+    "require_nonzero_dynamic_parameter_sentinel": true,
+    "canonical_witness": {
+      "UVs01": [
+        0.375,
+        0.625,
+        0.25,
+        0.75
+      ],
+      "UVs23": [
+        0.5,
+        0.25,
+        0.125,
+        0.875
+      ],
+      "WorldPos_UE_cm": [
+        120.0,
+        -45.0,
+        80.0
+      ],
+      "WorldNormal_UE": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "WorldTangent_UE": [
+        1.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "VertexColor": [
+        1.0,
+        0.75,
+        0.5,
+        1.0
+      ]
+    }
+  }
+}
