@@ -1,6 +1,7 @@
 """Unit tests for scripts/ci_hygiene.py doctor redaction and artifact staging."""
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -128,6 +129,31 @@ class CiHygieneTests(unittest.TestCase):
             b"test result: FAILED. 2 passed; 1 failed; 0 ignored;\n"
         )
         self.assertEqual(hygiene._private_counts(raw), {"passed": 10, "failed": 1, "ignored": 1})
+
+    def test_failure_summary_has_no_child_text_or_paths(self):
+        raw = io.BytesIO(
+            b"test suite::private_user ... FAILED\r\n"
+            b"thread 'suite::private_user' (12) panicked at /home/private_user/private.rs:423:9:\n"
+            b"assertion failed: solver timed out, UNKNOWN\n"
+            b"test success_despite_timeout ... ok\n"
+            b"test invalid/path ... FAILED\n"
+            b"Java and private.jar required\n"
+            b"test result: FAILED. 1 passed; 1 failed; 0 ignored;\n"
+        )
+        summary = hygiene._rust_failure_summary(raw)
+        self.assertEqual(summary["failed_test_ids"], [
+            hashlib.sha256(b"suite::private_user").hexdigest()[:16]
+        ])
+        self.assertEqual(summary["panic_lines"], [423])
+        self.assertEqual(summary["diagnostic_hints"], ["assertion", "missing_tool", "solver_unknown", "timeout"])
+        self.assertNotIn("private", json.dumps(summary))
+        self.assertNotIn("path", json.dumps(summary))
+        self.assertEqual(hygiene._private_counts(raw), {"passed": 1, "failed": 1, "ignored": 0})
+
+    def test_success_names_do_not_generate_failure_diagnostics(self):
+        raw = io.BytesIO(b"test timeout ... ok\ntest memory_limit ... ok\n")
+        self.assertEqual(hygiene._rust_failure_summary(raw),
+                         {"failed_test_ids": [], "panic_lines": [], "diagnostic_hints": []})
 
     def test_stage_copies_only_allowlist_and_keeps_raw_untouched(self):
         markers, host, user = hygiene.collect_machine_markers(

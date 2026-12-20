@@ -21,7 +21,7 @@ Windows 使用 PowerShell 7。在 GitHub 自托管执行器上添加 `shader-ver
 
 ## 公开输出与原始证据
 
-- CI 通过 `scripts/ci_hygiene.py run -- <命令>` 执行编译、测试和验证。子进程的 stdout 和 stderr 写入执行器本地的 `target/ci-logs/<log_id>.log`。公开输出包含状态、退出码和日志编号，Cargo 测试还会报告计数。工具无法启动时返回 3。手动排查时按日志编号在受控环境读取原件，避免把完整日志粘贴到 Issue。
+- CI 通过 `scripts/ci_hygiene.py run -- <命令>` 执行编译、测试和验证。子进程的 stdout 和 stderr 写入执行器本地的 `target/ci-logs/<log_id>.log`。公开输出包含状态、退出码和日志编号，Cargo 测试还会报告计数。Cargo 测试失败时还会输出出错行号、固定的诊断提示和最多 16 个用例编号。编号取自 Rust 测试全名的 UTF-8 字节，用 SHA-256 的前 16 位十六进制表示。名称与断言内容留在执行器本地，提示仅用于定位。工具无法启动时返回 3。手动排查时按日志编号在受控环境读取原件，避免把完整日志粘贴到 Issue。
 - Windows 上的 `doctor` 只发布去敏后的就绪状态、工具版本、模式和退出码。工具路径、设备清单、驱动版本及原始诊断文本不进入摘要。平台和外部 Action 自身的日志仍需由执行器管理员管理。使用通用账号和临时目录，接入执行器前确认没有旧版工作流在排队。
 - 每次运行通过 `init` 独占新建 `target/ci/<run>/`。GitHub 使用平台、运行 ID 和尝试次数，GitLab 使用作业 ID。私有原件包含 `summary.json`、任务回执、源映射和二进制。`stage` 仅接受独立的新目录 `target/ci-public/<run>/`。输入不存在、目录嵌套、链接、旧目标、空文件、缺项或检测到本机信息时都会失败，保留原始证据和旧目录。
 - 两个平台都要求三个独立 JSON 回执、协议 SARIF 和 Markdown。Windows 另需 `findings.sarif` 和 `findings.md`。通过检查后，一次性发布完整的 5 或 7 个文件。工作流只归档本次目录，不上传父目录或私有日志。

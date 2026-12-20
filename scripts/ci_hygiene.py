@@ -8,6 +8,7 @@ to the public staging directory (for example, target/ci-public/).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -222,6 +223,34 @@ def _private_counts(log) -> dict[str, int]:
     return counts if any(counts.values()) else {}
 
 
+def _rust_failure_summary(log) -> dict:
+    """Return stable test IDs, line numbers and fixed labels. Never copy log text."""
+    ids, lines, hints = set(), set(), set()
+    patterns = {
+        "timeout": rb"\b(?:timeouts?|timed out|deadline exceeded|time limit)\b",
+        "memory": rb"\b(?:out of memory|oom|sigkill|memory limit)\b",
+        "missing_tool": rb"\b(?:not found|not installed|no such file or directory|jar required)\b",
+        "solver_unknown": rb"\bunknown\b",
+        "assertion": rb"\bassertion\b",
+        "tool_error": rb"\btool_error\b",
+    }
+    log.seek(0)
+    for raw in log:
+        # Even a syntactically valid Rust identifier can contain user data.
+        failure = re.fullmatch(rb"test ([A-Za-z_][A-Za-z0-9_:]*) \.\.\. FAILED", raw.rstrip())
+        if failure and len(ids) < 16:
+            ids.add(hashlib.sha256(failure[1]).hexdigest()[:16])
+        panic = re.search(rb"panicked at .*\.rs:([1-9][0-9]{0,6}):[0-9]+:$", raw.rstrip())
+        if panic and len(lines) < 16:
+            lines.add(int(panic[1]))
+        if b" ... " not in raw:
+            for label, pattern in patterns.items():
+                if re.search(pattern, raw, re.IGNORECASE):
+                    hints.add(label)
+    return {"failed_test_ids": sorted(ids), "panic_lines": sorted(lines),
+            "diagnostic_hints": sorted(hints)}
+
+
 def run_private(command: list[str]) -> int:
     """Keep both streams local and propagate the original exit code to the runner."""
     if not command:
@@ -246,7 +275,11 @@ def run_private(command: list[str]) -> int:
             print(json.dumps({"status": "launch_failed", "exit_code": 3}))
             return 3
         rc = result.returncode
-        counts = _private_counts(log) if command[:2] == ["cargo", "test"] else {}
+        counts = {}
+        if command[:2] == ["cargo", "test"]:
+            counts.update(_private_counts(log))
+            if rc:
+                counts.update(_rust_failure_summary(log))
         print(json.dumps({"status": "failed" if rc else "ok", "exit_code": rc,
                           "log_id": Path(log.name).stem, **counts}))
         return rc
